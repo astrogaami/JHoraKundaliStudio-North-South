@@ -32,6 +32,9 @@ header{display:flex;align-items:center;justify-content:space-between;padding:7px
 .divbadge{display:flex;align-items:center;gap:4px;background:#F0F0F0;border:1px solid #D0CCC6;border-radius:5px;padding:2px 8px;}
 .divbadge span{font-size:8px;font-weight:800;color:#666;letter-spacing:.1em;text-transform:uppercase;}
 .divbadge .mi{background:transparent;border:none;padding:0 2px;width:36px;color:#18182A;}
+.sset{margin-top:8px;display:flex;flex-direction:column;gap:3px;}
+.sset label{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#6B7280;}
+.sset select{font-size:11px;padding:4px 6px;border:1px solid #E5E7EB;border-radius:5px;background:#fff;color:#18182A;}
 .opts{display:flex;align-items:center;gap:6px;margin-left:auto;}
 .opt-toggle{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;font-size:10px;font-weight:700;color:#555;padding:3px 8px;border:1px solid #E5E7EB;border-radius:5px;background:#FAFAFA;}
 .opt-toggle.on{background:#16152A;color:#fff;border-color:#16152A;}
@@ -88,6 +91,17 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
 .toast.show{opacity:1;}
 @keyframes up{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 .a1{animation:up .26s ease both;}.a2{animation:up .26s .06s ease both;}
+/* Tooltips + inline icons */
+#tip{position:fixed;z-index:1000;max-width:272px;background:#16152A;color:#EDEBFA;padding:8px 11px 9px;border-radius:8px;font-size:11px;line-height:1.45;box-shadow:0 8px 24px rgba(22,21,42,.35);pointer-events:none;opacity:0;transition:opacity .12s;}
+#tip.show{opacity:1;}
+#tip .tt{font-weight:800;font-size:12px;color:#fff;margin-bottom:2px;}
+#tip .tx{margin-top:3px;color:#FCD34D;font-weight:600;}
+#tip .tu{margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.16);color:#C7D2FE;}
+#tip .tu b{color:#A5B4FC;}
+.e-r{font-size:.68em;font-weight:700;line-height:0;margin:0 2px 0 1px;}
+.ic{display:inline-block;vertical-align:-2px;margin:0 2px;line-height:0;}
+.ic svg{overflow:visible;}
+svg [data-tip],.degflow [data-tip],.ic{cursor:help;}
 </style>
 </head>
 <body>
@@ -98,6 +112,7 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
       <button class="btn btn-ghost" id="btn-clear">Clear</button>
       <button class="btn btn-ghost" id="btn-settings" title="Settings">⚙ Settings</button>
       <button class="btn btn-amber" id="btn-jhora" style="padding:6px 30px">⚡ JHora</button>
+      <button class="btn btn-ghost" id="btn-transit" title="Import transit chart (South Indian)">⚡ Transit</button>
       <button class="btn btn-ghost" id="btn-copy-jhora" title="Copy the imported JHora data to clipboard">⧉ Copy</button>
       <button class="btn btn-green" id="btn-dual-png">↓ Dual PNG</button>
       <button class="btn btn-dark" id="btn-es-png">S·PNG</button>
@@ -113,9 +128,14 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
     <div class="mf"><label>Place</label><input class="mi mi-loc" id="m-loc" type="text" placeholder="City, Country"></div>
     <span class="msep">·</span>
     <div class="divbadge"><span>Div</span><input class="mi mi-div" id="m-div" type="text" value="D1" maxlength="6"></div>
+    <div class="divbadge" id="transit-badge" style="display:none;background:#EEF0FB;border-color:#9794C4">
+      <span style="color:#2A2A6B">Tr</span>
+      <input class="mi" id="m-tr-date" type="text" placeholder="Transit date" style="background:transparent;border:none;padding:0 2px;width:90px;color:#1E1B4B;font-weight:700" readonly>
+      <span class="ax" id="btn-clear-transit" title="Clear transit" style="cursor:pointer;color:#BD9298;font-size:11px;padding:0 2px">✕</span>
+    </div>
     <div class="opts">
       <div class="palette" id="palette" title="Chart color theme"></div>
-      <div class="opt-toggle" id="tog-swap" title="Swap chart positions (South ⇄ North)">⇄ Swap</div>
+      <div class="opt-toggle" id="tog-swap" title="Swap chart positions (South ⇄ North / Birth ⇄ Transit)">⇄ Swap</div>
       <div class="opt-toggle" id="tog-deg" title="Show degrees inside chart cells">°Deg</div>
       <div class="opt-toggle" id="tog-naklord" title="Show nakshatra lord (star lord) as superscript in the summary">★ Star Lord</div>
       <div class="opt-toggle" id="tog-foot" title="Show astrogaami.com footer">Footer</div>
@@ -153,6 +173,7 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
         <div class="merr" id="jerr"></div>
       </div>
       <div class="mfoot">
+        <button class="mcancel" id="bsample" style="margin-right:auto" title="Load the sample chart (full JHora paste)">⚄ Load sample</button>
         <button class="mcancel" id="mcan">Cancel</button>
         <button class="btn btn-dark" id="bparse">Populate →</button>
       </div>
@@ -166,6 +187,31 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
       </div>
       <div class="mbody">
         <div class="opt-toggle" id="tog-karakas" title="Show Jaimini Chara Karakas (AK/AmK/BK/MK/PK/GK/DK) in the position summary">⚹ Jaimini Karakas</div>
+      <div class="opt-toggle" id="tog-bhad" style="margin-top:6px" title="Mark the Bhadhaka lord (B) and the Bhadhaka sign: 11th from a movable Lagna, 9th from a fixed one, 7th from a dual one.">Ⓑ Bhadhaka</div>
+      <div class="opt-toggle" id="tog-dagdha" style="margin-top:6px" title="Mark the Dagdha (burnt) signs of the birth tithi with a flame. Needs the Tithi line in the JHora paste.">🔥 Dagdha Rashi</div>
+      <div class="opt-toggle" id="tog-extras" style="margin-top:6px" title="Show Gulika (Mandi) in the chart cells and summary — only when it can be determined from the import">✦ Gulika (Mandi)</div>
+      <div class="opt-toggle" id="tog-panch" style="margin-top:6px" title="Show a compact Panchanga line under the birth details in the Dual export (only the fields present in the import)">☰ Panchanga</div>
+      <div class="opt-toggle" id="tog-kala" style="margin-top:6px" title="Kalapurusha sign numbers: R1 = Ar, R2 = Ta … R12 = Pi (small number in each South cell; North numbers get an R)">R# Sign numbers (R1 = Ar … R12 = Pi)</div>
+      <div class="sset"><label>Gulika / Mandi point</label><select id="sel-gk"><option value="start">Start of Saturn's part — Parashara (best)</option><option value="middle">Middle — JHora's "Maandi"</option><option value="end">End of Saturn's part</option></select></div>
+      <div class="sset"><label>Arudha padas</label><select id="sel-aru"><option value="off">Off</option><option value="min">AL + UL only</option><option value="all">All 12 (AL, A2 … A11, UL)</option></select></div>
+      <div class="sset"><label>Scorpio / Aquarius lord for Arudhas</label><select id="sel-arulord"><option value="classic">Mars · Saturn (classical)</option><option value="node">Ketu · Rahu (variation)</option></select></div>
+      <div class="opt-toggle" id="tog-demo" style="margin-top:10px" title="Temporarily loads a fully loaded test chart (all flags, Gulika, Arudhas, numbering, Panchanga) so you can check the look and export. Turn off to get your own chart back.">🧪 Demo mode — fully loaded test chart</div>
+      </div>
+    </div>
+  </div>
+  <div class="moverlay" id="transitModal" style="display:none">
+    <div class="mbox">
+      <div class="mhead">
+        <div><div class="mt">Import Transit from Jagannatha Hora</div><div class="ms">Paste Basic Data section — date only needed</div></div>
+        <button class="mcls" id="tcls">✕</button>
+      </div>
+      <div class="mbody">
+        <textarea class="mta" id="ttin" placeholder="Lagna   1 Cn 27' 26&quot;&#10;Sun     4 Sc  8' 19&quot;&#10;Moon    4 Cp 42' 16&quot;&#10;Mars    3 Le 23'&#10;..."></textarea>
+        <div class="merr" id="terr"></div>
+      </div>
+      <div class="mfoot">
+        <button class="mcancel" id="tcan">Cancel</button>
+        <button class="btn btn-dark" id="tparse">Populate Transit →</button>
       </div>
     </div>
   </div>
@@ -213,12 +259,13 @@ function nakPada(signIdx,deg){const al=signIdx*30+deg;const ns=360/27;const ni=M
 /* ══ CLASSICAL ANNOTATION ENGINE ════════════════════════════════════════════
    Computes practitioner flags from sign + degree. All scripturally standard.
    • C   = Combust (Astangata) — within classical orb of the Sun
-   • GY  = Graha Yuddha (planetary war) — any two non-node planets within 1°
-           (JHora-style: includes the Sun and Moon, excludes Rahu/Ketu)
+   • GY+/GY− = Graha Yuddha winner/loser — Mars, Mercury, Jupiter, Venus, Saturn within 1°
+   • Ex/De/MT = exalted / debilitated / moolatrikona · PV = sign exchange (Parivartana)
+   • GD = Gandanta · PB/PN = Pushkara Bhaga/Navamsha · N64/D22 = 64th Navamsha / 22nd Drekkana from As or Mo
    • MB  = Mrityu Bhaga — planet at its fatal degree (within 1°) for its sign
    Karakas (Jaimini Chara, 7-scheme): AK AmK BK MK PK GK DK by degree desc.
-   Note: combustion orbs use standard (non-retrograde) values; retro status
-   isn't carried in the data, so Mercury/Venus retro-narrowed orbs aren't applied.
+   • R = Retrograde (JHora "(R)")   • V = Vargottama (Navamsa = Rasi)
+   Combustion uses retro-narrowed orbs for Mercury/Venus when (R).
 ──────────────────────────────────────────────────────────────────────────── */
 const MRITYU={
   lagna:[1,9,22,22,25,2,4,23,18,20,21,10],
@@ -233,34 +280,126 @@ const MRITYU={
   ketu:[8,18,20,10,21,22,23,24,11,12,13,14],
 };
 const COMBUST_ORB={mars:17,mercury:14,jupiter:11,venus:10,saturn:15}; /* Moon excluded — its Sun-proximity is kshina Chandra, not astangata */
-const YUDDHA_GRAHAS=['sun','moon','mars','mercury','jupiter','venus','saturn'];
+const RETRO_ORB={mercury:12,venus:8}; /* narrower orbs when retrograde (JHora) */
+const YUDDHA_GRAHAS=['mars','mercury','jupiter','venus','saturn'];   // tara-grahas only (Sun, Moon, nodes never fight)
 function absLongOf(key){const d=state.data[key];if(!d)return null;return SIGNS.indexOf(d.sign)*30+(d.deg||0);}
 function angSep(a,b){let x=Math.abs(a-b);if(x>180)x=360-x;return x;}
 
+/* Navamsha index 0..107 of a longitude. Uses L*3/10 (exact) instead of L/(10/3), whose float error put e.g. exactly 10° into the wrong navamsha. */
+const navIdx=L=>Math.floor(((L%360+360)%360)*3/10+1e-9)%108;
+const drekIdx=L=>Math.floor(((L%360+360)%360)/10+1e-9)%36;
+function navSignIdx(d){return navIdx(SIGNS.indexOf(d.sign)*30+(d.deg||0))%12;}
+/* Dignity & special-degree tables (sign index 0 = Aries). Sources: BPHS ch.3
+   (exaltation/debilitation), the Moolatrikona arcs as supplied, Pushkara
+   Bhaga/Navamsha per element (Fire 21°, Earth 14°, Air 24°, Water 7°). */
+const EXALT_SIGN={sun:0,moon:1,mars:9,mercury:5,jupiter:3,venus:11,saturn:6};
+const DEBIL_SIGN={sun:6,moon:7,mars:3,mercury:11,jupiter:9,venus:5,saturn:0};
+const MOOLA={sun:[4,0,20],moon:[1,3,30],mars:[0,0,12],mercury:[5,15,20],jupiter:[8,0,10],venus:[6,0,15],saturn:[10,0,20]}; // [sign,from°,to°)
+/* Pushkara Bhaga — specific degree per sign (Jataka Parijata 1.58), index 0 = Aries.
+   Fire: Ar 21 · Le 19 · Sg 23   Earth: Ta 14 · Vi 9 · Cp 14
+   Air : Ge 18 · Li 24 · Aq 19   Water: Cn 8 · Sc 11 · Pi 9 */
+const PUSH_BHAGA=[21,14,18,8,19,9,24,11,23,14,19,9];
+const PUSH_NAV=[[6,8],[11,1],[11,1],[3,5]];    // Navamsha SIGNS that are Pushkara: fire Li/Sg · earth Pi/Ta · air Pi/Ta · water Cn/Vi
+const SEVEN=['sun','moon','mars','mercury','jupiter','venus','saturn'];
+const inArc=(L,start,len)=>((((L-start)%360)+360)%360)<len;
+/* ── DIGBALA · BHADHAKA · DAGDHA RASHI · STAR EXCHANGE helpers ─────────────── */
+let ANN_INFO={};   // planet -> {tag: one-line detail}, refreshed by computeAnnotations(); feeds tooltips
+const DIG_HOUSE={sun:10,mars:10,jupiter:1,mercury:1,saturn:7,moon:4,venus:4};   // house of full directional strength (whole-sign from Lagna)
+const LORD_KEY={Ke:'ketu',Ve:'venus',Su:'sun',Mo:'moon',Ma:'mars',Ra:'rahu',Ju:'jupiter',Sa:'saturn',Me:'mercury'};
+const NINE=['sun','moon','mars','mercury','jupiter','venus','saturn','rahu','ketu'];
+/* Dagdha Rashi by tithi number (same table for Sukla & Krishna paksha; Purnima/Amavasya = none).
+   Signs: 0 = Aries … 11 = Pisces. Cross-checked against 3 published tables. */
+const DAGDHA={1:[6,9],2:[8,11],3:[4,9],4:[1,10],5:[2,5],6:[0,4],7:[3,8],8:[2,5],9:[4,7],10:[4,7],11:[8,11],12:[6,9],13:[1,4],14:[2,5,8,11],15:[]};
+function tithiNum(s){
+  if(!s)return 0;const w=String(s).trim().toLowerCase().split(/\s+/).pop().replace(/[^a-z]/g,'');
+  const T=[[/^(purn|poorn|pour|amav|ama)/,15],[/^eka/,11],[/^d[wv]ad/,12],[/^tr(ay|iy)o|^trio/,13],[/^chaturd|^chatud/,14],[/^chat/,4],
+    [/^das/,10],[/^nav/,9],[/^ash/,8],[/^sap/,7],[/^sh?ash/,6],[/^pan/,5],[/^tri|^trt/,3],[/^d[wv]i|^dui/,2],[/^pra|^pad/,1]];
+  for(const [re,n] of T)if(re.test(w))return n;return 0;
+}
+function dagdhaSigns(){if(!state.showDagdha)return[];const n=tithiNum(state.panch&&state.panch.tithi);return n?(DAGDHA[n]||[]):[];}
+/* Bhadhaka: obstructing house = 11th from a movable Lagna, 9th from fixed, 7th from dual; its lord = Bhadhakesh. */
+function bhadhaka(){
+  if(!state.showBhad)return null;const li=lagnaIdx();if(li<0)return null;
+  const mv=[0,3,6,9].includes(li),fx=[1,4,7,10].includes(li),n=mv?11:fx?9:7,si=(li+n-1)%12;
+  return{si,n,lord:SIGN_LORD[si],kind:mv?'movable':fx?'fixed':'dual'};
+}
+function signMarks(si){const m=[];if(dagdhaSigns().includes(si))m.push('DR');return m;}
+function signMarkTx(k,si){if(k==='DR')return`${SIGNS[si]} is a Dagdha (burnt) sign for ${state.panch.tithi}`;const b=bhadhaka();return`Bhadhaka sign · ${b.n}th from a ${b.kind} Lagna · lord ${(PDEFS.find(p=>p.key===b.lord)||{}).label}`;}
 function computeAnnotations(){
-  const ann={}; // key -> Set of tags
+  const ann={}; // key -> Set of tags, inserted in legend order
   const add=(k,t)=>{(ann[k]=ann[k]||new Set()).add(t);};
-  // Combustion
+  const info={},inf=(k,t,s)=>{(info[k]=info[k]||{})[t]=s;};
+  const lab=k=>(PDEFS.find(p=>p.key===k)||{}).s||k;
+  const D=k=>state.data[k];
+  // 1) R retrograde · V vargottama · MT/Ex/De dignity (MT wins inside its arc)
+  PDEFS.forEach(pd=>{const k=pd.key,d=D(k);if(!d)return;
+    const si=SIGNS.indexOf(d.sign),deg=d.deg||0;
+    if(d.retro)add(k,'R');
+    if(navSignIdx(d)===si)add(k,'V');
+    const mt=MOOLA[k];
+    if(mt&&mt[0]===si&&deg>=mt[1]&&deg<mt[2]){add(k,'MT');inf(k,'MT','Moolatrikona in '+d.sign);}
+    else if(EXALT_SIGN[k]===si){add(k,'Ex');inf(k,'Ex','Exalted in '+d.sign);}
+    else if(DEBIL_SIGN[k]===si){add(k,'De');inf(k,'De','Debilitated in '+d.sign);}});
+  // 2) PV Parivartana — two planets each in the other's sign
+  for(let i=0;i<SEVEN.length;i++)for(let j=i+1;j<SEVEN.length;j++){
+    const a=SEVEN[i],b=SEVEN[j];if(!D(a)||!D(b))continue;
+    if(SIGN_LORD[SIGNS.indexOf(D(a).sign)]===b&&SIGN_LORD[SIGNS.indexOf(D(b).sign)]===a){add(a,'PV');add(b,'PV');inf(a,'PV','Sign exchange with '+lab(b));inf(b,'PV','Sign exchange with '+lab(a));}
+  }
+  // 2b) SX Star exchange (nakshatra parivartana) — each graha sits in a nakshatra ruled by the other
+  for(let i=0;i<NINE.length;i++)for(let j=i+1;j<NINE.length;j++){
+    const A=NINE[i],B=NINE[j],da=D(A),db=D(B);if(!da||!db)continue;
+    const la=LORD_KEY[nakPada(SIGNS.indexOf(da.sign),da.deg||0).lord],lb=LORD_KEY[nakPada(SIGNS.indexOf(db.sign),db.deg||0).lord];
+    if(la===B&&lb===A){add(A,'SX');add(B,'SX');
+      inf(A,'SX',`${lab(A)} in ${lab(B)}'s star ⇄ ${lab(B)} in ${lab(A)}'s star`);inf(B,'SX',`${lab(B)} in ${lab(A)}'s star ⇄ ${lab(A)} in ${lab(B)}'s star`);}
+  }
+  // 3) C combustion
   const sunL=absLongOf('sun');
   if(sunL!=null){
-    Object.entries(COMBUST_ORB).forEach(([k,orb])=>{
+    Object.entries(COMBUST_ORB).forEach(([k,orb0])=>{
       const l=absLongOf(k);if(l==null)return;
-      if(angSep(l,sunL)<=orb)add(k,'C');
+      const orb=(state.data[k].retro&&RETRO_ORB[k])||orb0;
+      if(angSep(l,sunL)<=orb){add(k,'C');inf(k,'C',`${angSep(l,sunL).toFixed(1)}° from the Sun (orb ${orb}°)`);}
     });
   }
-  // Graha Yuddha
+  // 4) Graha Yuddha — only Mars, Mercury, Jupiter, Venus, Saturn within 1°;
+  //    the planet with the lower longitude wins (GY+), the other loses (GY−)
   for(let i=0;i<YUDDHA_GRAHAS.length;i++)for(let j=i+1;j<YUDDHA_GRAHAS.length;j++){
     const a=YUDDHA_GRAHAS[i],b=YUDDHA_GRAHAS[j];
     const la=absLongOf(a),lb=absLongOf(b);
     if(la==null||lb==null)continue;
-    if(angSep(la,lb)<=1){add(a,'GY');add(b,'GY');}
+    if(angSep(la,lb)<=1){const lowA=(((lb-la+540)%360)-180)>=0;   // signed gap, safe across 0°/360°
+      const w=lowA?a:b,l=lowA?b:a;add(w,'GY+');add(l,'GY−');}
   }
-  // Mrityu Bhaga
+  // 5) MB Mrityu Bhaga
   Object.entries(MRITYU).forEach(([k,degs])=>{
-    const d=state.data[k];if(!d)return;
-    const si=SIGNS.indexOf(d.sign);
-    if(Math.abs((d.deg||0)-degs[si])<=1)add(k,'MB');
+    const d=D(k);if(!d)return;
+    if(Math.abs((d.deg||0)-degs[SIGNS.indexOf(d.sign)])<=1)add(k,'MB');
   });
+  // 6) GD Gandanta · PB Pushkara Bhaga · PN Pushkara Navamsha · N64 · D22
+  const refs=['lagna','moon'].map(absLongOf).filter(x=>x!=null);
+  PDEFS.forEach(pd=>{const k=pd.key,d=D(k);if(!d)return;
+    const si=SIGNS.indexOf(d.sign),deg=d.deg||0,L=si*30+deg,g=10/3;
+    if(([0,4,8].includes(si)&&deg<g)||([3,7,11].includes(si)&&deg>=30-g))add(k,'GD');
+    if(k!=='rahu'&&k!=='ketu'){                    // nodes carry no Pushkara
+      if(Math.floor(deg+1e-9)===PUSH_BHAGA[si])add(k,'PB');
+      if(PUSH_NAV[si%4].includes(navSignIdx(d)))add(k,'PN');
+    }
+    if(k==='lagna')return;
+    // N64: planet's navamsha is exactly 63 navamshas (= +210°) beyond the navamsha of As / Mo
+    if(refs.some(r=>navIdx(L)===(navIdx(r)+63)%108))add(k,'N64');
+    // D22 (Khara): planet's drekkana is exactly 21 drekkanas (= +210°) beyond the drekkana of As / Mo
+    if(refs.some(r=>drekIdx(L)===(drekIdx(r)+21)%36))add(k,'D22');});
+  // 7) DG Digbala — graha in its direction-strength house (whole-sign house counted from Lagna)
+  const li0=lagnaIdx();
+  if(li0!==-1)Object.entries(DIG_HOUSE).forEach(([k,h])=>{const d=D(k);if(!d)return;
+    if((SIGNS.indexOf(d.sign)-li0+12)%12+1===h){add(k,'DG');inf(k,'DG',`In house ${h} from Lagna — full directional strength`);}});
+  // 8) B Bhadhaka — lord of the obstructing sign
+  const bh=bhadhaka();
+  if(bh&&D(bh.lord)){add(bh.lord,'B');inf(bh.lord,'B',`Bhadhakesh — lord of ${SIGNS[bh.si]}, the ${bh.n}th from a ${bh.kind} Lagna`);}
+  // 9) DR — grahas sitting in a Dagdha (burnt) sign of the birth tithi
+  const dgs=dagdhaSigns();
+  if(dgs.length)PDEFS.forEach(pd=>{const d=D(pd.key);if(!d)return;if(dgs.includes(SIGNS.indexOf(d.sign))){add(pd.key,'DR');inf(pd.key,'DR',`${d.sign} is Dagdha for ${state.panch.tithi}`);}});
+  ANN_INFO=info;
   return ann;
 }
 function computeKarakas(){
@@ -284,12 +423,15 @@ const PDEFS=[
   {key:'ketu',    s:'Ke', label:'Ketu',       ppbg:'#E2E8F0',ppfg:'#1E293B'},
 ];
 
-let state={data:{},selectedPlanet:null,degInChart:false,footer:false,swap:false,nakLord:true,showKarakas:false,rawJhora:''};
+let state={data:{},selectedPlanet:null,degInChart:false,showIcons:true,showBhad:true,showDagdha:true,footer:false,swap:false,nakLord:true,showKarakas:false,showExtras:true,showPanch:true,extras:{},panch:{},pts:{},calc:null,gkMethod:'start',aruMode:'off',aruLord:'classic',kala:false,rawJhora:'',
+  transit:null, /* {data:{}, date:'', raw:''} when set → right chart becomes South transit */
+};
 PDEFS.forEach(p=>state.data[p.key]=null);
 
+let _demoSnap=null;
 const el=id=>document.getElementById(id);
 const v=id=>el(id).value.trim();
-const lagnaIdx=()=>{const d=state.data.lagna;return d?SIGNS.indexOf(d.sign):-1;};
+const lagnaIdx=(data)=>{const d=(data||state.data).lagna;return d?SIGNS.indexOf(d.sign):-1;};
 
 /* ══ JHORA PARSER — only core bodies ═══════════════════════════════════════ */
 function parseJhora(text){
@@ -325,33 +467,165 @@ function parseJhora(text){
     if(sti+2<toks.length){const s2=parseFloat(toks[sti+2].replace(/['"°]/g,''));if(!isNaN(s2))sec=s2;}
     const td=deg+min/60+sec/3600;
     res[key]={sign:SIGNS[si],deg:td};
+    // "(R)" marker between the name and the degree = retrograde
+    if(toks.slice(1,firstNumIdx===-1?toks.length:firstNumIdx).some(t=>/^\(r\)$/i.test(t)))res[key].retro=true;
     if(key==='rahu'&&!res.ketu)res.ketu={sign:SIGNS[(si+6)%12],deg:td};
     if(key==='ketu'&&!res.rahu)res.rahu={sign:SIGNS[(si+6)%12],deg:td};
   }
   return res;
 }
 
+/* ── GULIKA (= MANDI) ─────────────────────────────────────────────────────
+   One point. Definition (BPHS 3.66-70, Parashara): split sunrise→sunset (day)
+   or sunset→next sunrise (night) into 8 equal parts; parts are ruled by the
+   weekday lord onward in the order Su Mo Ma Me Ju Ve Sa (night: counting
+   starts from the 5th lord from the weekday lord); the 8th part is lordless.
+   Gulika = the sidereal Ascendant rising at the START of Saturn's part.
+   Alternatives (Settings): MIDDLE (what JHora calls "Maandi") and END.
+   The ascendant is computed here from JHora's own header (local sidereal time,
+   latitude, ayanamsa, sunrise/sunset) and, when JHora's printed Gulika/Maandi
+   agrees within 15′, snaps to JHora's exact value. If the header lacks those
+   fields it falls back to JHora's printed row; if neither exists, nothing prints. */
+const EXTRA_DEFS=[{key:'gulika',s:'Gk',x:true}];
+function parseJhoraGulikaRows(text){
+  const out={};
+  for(const raw of text.split('\n')){
+    const m=raw.trim().match(/^(Ma?andi|Gulika)\s+(\d{1,2})\s+([A-Za-z]{2})\s+(\d{1,2})'\s*([\d.]+)?/i);
+    if(!m)continue;const si=SIGN_S.indexOf(m[3]);if(si===-1)continue;
+    out[/^g/i.test(m[1])?'gulika':'maandi']={sign:SIGNS[si],deg:(+m[2])+(+m[4])/60+(+(m[5]||0))/3600};
+  }
+  return out;
+}
+function _hrs(h,m,sec,ap){let H=+h;if(ap){ap=ap.toLowerCase();if(ap==='pm'&&H<12)H+=12;if(ap==='am'&&H===12)H=0;}return H+(+m)/60+(+(sec||0))/3600;}
+function parseJhoraCalc(text){
+  const T=text.match(/^[ \t]*Time:[ \t]*(\d{1,2}):(\d{2})(?::(\d{2}))?[ \t]*([AaPp][Mm])?/m);
+  const R=text.match(/^[ \t]*Sunrise:[ \t]*(\d{1,2}):(\d{2})(?::(\d{2}))?[ \t]*([AaPp][Mm])?/m);
+  const S=text.match(/^[ \t]*Sunset:[ \t]*(\d{1,2}):(\d{2})(?::(\d{2}))?[ \t]*([AaPp][Mm])?/m);
+  const L=text.match(/^[ \t]*Sidereal Time:[ \t]*(\d{1,2}):(\d{2})(?::(\d{2}))?/m);
+  const A=text.match(/^[ \t]*Ayanamsa:[ \t]*(\d+)-(\d+)-(\d+(?:\.\d+)?)/m);
+  const P=text.match(/^[ \t]*Place:[ \t]*(\d+)[ \t]*([EW])[ \t]*(\d+)'[ \t]*(\d+)?"?[ \t]*,[ \t]*(\d+)[ \t]*([NS])[ \t]*(\d+)'[ \t]*(\d+)?/m);
+  const W=text.match(/^[ \t]*Vedic Weekday:[ \t]*([A-Za-z]{3})/m);
+  const Y=text.match(/^[ \t]*Date:[^\n]*?(\d{4})/m);
+  if(!(T&&R&&S&&L&&A&&P&&W&&Y))return null;
+  const wd=['sun','mon','tue','wed','thu','fri','sat'].indexOf(W[1].toLowerCase());if(wd<0)return null;
+  let lat=(+P[5])+(+P[7])/60+(+(P[8]||0))/3600;if(P[6].toUpperCase()==='S')lat=-lat;
+  return{bT:_hrs(T[1],T[2],T[3],T[4]),rise:_hrs(R[1],R[2],R[3],R[4]),set:_hrs(S[1],S[2],S[3],S[4]),
+    lstH:_hrs(L[1],L[2],L[3]),ayan:(+A[1])+(+A[2])/60+(+A[3])/3600,lat,wd,year:+Y[1]};
+}
+/* Sidereal ascendant at local clock hour tH (RAMC advanced from birth LST). */
+function ascSid(c,tH){
+  const ramc=(((c.lstH+(tH-c.bT)*1.00273791)*15)%360+360)%360;
+  const T=(c.year+0.4-2000)/100,eps=(23.4393-0.0130042*T)*Math.PI/180,r=ramc*Math.PI/180,f=c.lat*Math.PI/180;
+  const a=Math.atan2(Math.cos(r),-(Math.sin(r)*Math.cos(eps)+Math.tan(f)*Math.sin(eps)))*180/Math.PI;
+  return(((a-c.ayan)%360)+360)%360;
+}
+function gulikaLongitude(c,method){
+  const night=c.bT>=c.set||c.bT<c.rise;let a0,len;
+  if(c.bT>=c.set){a0=c.set;len=(c.rise+24-c.set)/8;}
+  else if(c.bT<c.rise){a0=c.set-24;len=(c.rise-a0)/8;}
+  else{a0=c.rise;len=(c.set-c.rise)/8;}
+  const k=night?((2-c.wd)%7+7)%7:((6-c.wd)%7+7)%7;   // index of Saturn's part (0-based)
+  const off=method==='middle'?0.5:method==='end'?1:0;
+  return ascSid(c,a0+(k+off)*len);
+}
+function refreshExtras(){
+  if(_demoSnap)return;                       // demo mode owns the points
+  state.extras={};
+  const c=state.calc,rows=state.pts||{};
+  if(!c){const g=state.gkMethod==='middle'?rows.maandi:state.gkMethod==='end'?null:rows.gulika;
+    if(g)state.extras.gulika={sign:g.sign,deg:g.deg};return;}
+  const lon=gulikaLongitude(c,state.gkMethod);let best=null;
+  ['gulika','maandi'].forEach(k=>{const g=rows[k];if(!g)return;
+    const dd=angSep(SIGNS.indexOf(g.sign)*30+g.deg,lon);if(dd<=0.25&&(!best||dd<best.dd))best={g,dd};});
+  if(best)state.extras.gulika={sign:best.g.sign,deg:best.g.deg};
+  else{const si=Math.floor(lon/30);state.extras.gulika={sign:SIGNS[si],deg:lon-si*30};}
+}
+/* ── ARUDHA PADAS (Jaimini/Parashara) ─────────────────────────────────────
+   For house n: count from its sign to its lord's sign, then the same count
+   again from the lord. If the result lands in the house itself (1st) or its
+   7th, take the 10th from the house (1st case) / 4th from the house (7th case).
+   A1 = AL, A12 = UL. Mode: off | min (AL+UL) | all. Sc/Aq lord: Mars/Saturn
+   (classical) or Ketu/Rahu (variation). Returns {signIdx:[names]}. */
+const SIGN_LORD=['mars','venus','mercury','moon','sun','mercury','venus','mars','jupiter','saturn','saturn','jupiter'];
+function computeArudhas(){
+  const li=lagnaIdx(),out={};
+  if(li===-1||state.aruMode==='off')return out;
+  for(let n=0;n<12;n++){
+    if(state.aruMode==='min'&&n!==0&&n!==11)continue;
+    const S=(li+n)%12;let lk=SIGN_LORD[S];
+    if(state.aruLord==='node'){if(S===7)lk='ketu';if(S===10)lk='rahu';}
+    const ld=state.data[lk];if(!ld)continue;
+    const P=SIGNS.indexOf(ld.sign),d=(P-S+12)%12;let A=(P+d)%12;
+    if(A===S)A=(S+9)%12;else if(A===(S+6)%12)A=(S+3)%12;
+    (out[A]=out[A]||[]).push(n===0?'AL':n===11?'UL':'A'+(n+1));
+  }
+  return out;
+}
+/* Panchanga facts from the JHora header (each field optional). */
+function parseJhoraPanchanga(text){
+  const o={};let m;
+  if(m=text.match(/^[ \t]*Vedic Weekday:[ \t]*([A-Za-z]+)/m))o.vara=m[1].slice(0,3);
+  if(m=text.match(/^[ \t]*Tithi:[ \t]*([A-Za-z][A-Za-z ]*?)[ \t]*(?:\(|\r?$)/m))o.tithi=m[1];
+  if(m=text.match(/^[ \t]*Yoga:[ \t]*([A-Za-z][A-Za-z ]*?)[ \t]*(?:\(|\r?$)/m))o.yoga=m[1];
+  if(m=text.match(/^[ \t]*Karana:[ \t]*([A-Za-z][A-Za-z ]*?)[ \t]*(?:\(|\r?$)/m))o.karana=m[1];
+  if(m=text.match(/^[ \t]*Lunar Yr-Mo:[ \t]*([A-Za-z]+)[ \t]*-[ \t]*([A-Za-z]+)/m)){o.samv=m[1];o.masa=m[2];}
+  const tm=(label)=>{const r=text.match(new RegExp('^[ \\t]*'+label+':[ \\t]*(\\d{1,2}:\\d{2})(?::\\d{2})?[ \\t]*([AaPp][Mm])?','m'));
+    return r?fmt12h(r[1]+(r[2]?' '+r[2].toUpperCase():'')):null;};
+  const rise=tm('Sunrise'),set=tm('Sunset');if(rise)o.rise=rise;if(set)o.set=set;
+  if(m=text.match(/^[ \t]*Ayanamsa:[ \t]*(\d+)-(\d+)-(\d+(?:\.\d+)?)/m))o.ayan=`${+m[1]}°${m[2]}′${Math.floor(+m[3])}″`;
+  return o;
+}
+/* One compact line, printed only from fields that exist; trailing items are
+   dropped (never shrunk) if the line would not fit the image width. */
+function panchangaLine(maxW){
+  const o=state.panch||{};
+  const segs=[
+    o.vara,
+    o.tithi,
+    o.yoga&&`${o.yoga} Yoga`,
+    o.karana&&`${o.karana} Karana`,
+    o.masa&&`${o.masa}${o.samv?` (${o.samv})`:''}`,
+    (o.rise||o.set)&&[o.rise&&`Rise ${o.rise}`,o.set&&`Set ${o.set}`].filter(Boolean).join('  '),
+    o.ayan&&`Ayanamsa ${o.ayan}`,
+  ].filter(Boolean);
+  if(!segs.length)return '';
+  const c=document.createElement('canvas').getContext('2d');c.font=`400 30px ${F}`;
+  const J='  ·  ';
+  while(segs.length>1&&c.measureText(segs.join(J)).width>maxW)segs.pop();
+  return segs.join(J);
+}
 /* Parse the JHora header block for Date / Time / Place — so the practitioner
    pastes once and the metabar auto-fills. Name defaults to Case-dd-mm-yyyy. */
 const _MONTHS={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
 const _MON_ABBR=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function parseJhoraMeta(text){
   const meta={};
+  // Name: JHora prints the saved file's full path (e.g. C:\Users\x\Jhora\Sandeep)
+  // above the chart title — the last path segment (minus .jhd) is the name.
+  const mpath=text.match(/^[ \t]*((?:[A-Za-z]:[\\\/]|\\\\|\/)[^\r\n]+?)[ \t]*$/m);
+  if(mpath){
+    const seg=mpath[1].split(/[\\\/]/).filter(Boolean).pop()||'';
+    const nm=seg.replace(/\.jhd$/i,'').trim();
+    if(nm)meta.name=nm;
+  }
   // Date: "June 14, 1946"
   const md=text.match(/Date:\s*([A-Za-z]+)\s+(\d+),\s*(\d{4})/);
   if(md){
     const mon=_MONTHS[md[1].toLowerCase()];const day=+md[2],yr=+md[3];
     if(mon){
       meta.date=`${day} ${_MON_ABBR[mon-1]} ${yr}`;
-      meta.name=`Case-${String(day).padStart(2,'0')}-${_MON_ABBR[mon-1]}-${yr}`;
+      meta.caseName=`Case-${String(day).padStart(2,'0')}-${_MON_ABBR[mon-1]}-${yr}`;
     }
   }
-  // Time: "10:54:00" -> "10:54"
-  const mt=text.match(/Time:\s*(\d{1,2}):(\d{2})/);
-  if(mt)meta.time=`${mt[1]}:${mt[2]}`;
+  // Time: "10:54:00" (24h) or "11:35:00 pm" (12h) — keep the am/pm marker so
+  // fmt12h() never mistakes an evening birth for the morning. Anchored to the
+  // line start so "Time Zone:" / other lines can't match.
+  const mt=text.match(/^[ \t]*Time:[ \t]*(\d{1,2}):(\d{2})(?::\d{2})?[ \t]*([AaPp][Mm])?/m);
+  if(mt)meta.time=`${mt[1]}:${mt[2]}`+(mt[3]?' '+mt[3].toUpperCase():'');
   // Place: the city line usually follows the coordinate line
   const mp=text.match(/Place:[^\n]*\n\s*([^\n]+)/);
   if(mp)meta.place=mp[1].trim();
+  if(!meta.name&&meta.caseName)meta.name=meta.caseName;   // fallback only when no file path
   return meta;
 }
 function fmtDeg(deg){if(deg==null)return'—';const d=Math.floor(deg),m=Math.floor((deg-d)*60);return`${d}°${String(m).padStart(2,'0')}′`;}
@@ -377,19 +651,29 @@ function fmt12h(t){
    around the zodiac, listing each sign low->high makes the planets read as one
    continuous "garland" (mala) in exact circular sequence as the eye moves from
    sign to sign (e.g. Ta: Su 0° -> Ke 7° -> Me 21°, then Ge: As 8° -> Ve 12° -> Mo 18° -> Sa 21°). */
-function planetsInSign(signIdx){return PDEFS.filter(p=>state.data[p.key]&&SIGNS.indexOf(state.data[p.key].sign)===signIdx).sort((a,b)=>(state.data[a.key].deg||0)-(state.data[b.key].deg||0));}
+function planetsInSign(signIdx, data){
+  const src=data||state.data;
+  const dOf=p=>p.x?state.extras[p.key]:src[p.key];
+  const list=PDEFS.filter(p=>src[p.key]&&SIGNS.indexOf(src[p.key].sign)===signIdx);
+  // Special points belong to the birth chart only (never the transit chart)
+  if(src===state.data&&state.showExtras)EXTRA_DEFS.forEach(p=>{const d=state.extras[p.key];if(d&&SIGNS.indexOf(d.sign)===signIdx)list.push(p);});
+  list.sort((a,b)=>(dOf(a).deg||0)-(dOf(b).deg||0));
+  return list;
+}
 
 /* House number of a planet (1-12 from Lagna) — used for the H-label only */
-function houseOf(p){
-  const li=lagnaIdx();const d=state.data[p.key];
+function houseOf(p, data){
+  const src=data||state.data;
+  const li=lagnaIdx(src);const d=src[p.key];
   if(!d||li===-1)return 99;
   return(SIGNS.indexOf(d.sign)-li+12)%12+1;
 }
 /* Degree summary follows the FIXED classical graha sequence — As, Su, Mo,
    Ma, Me, Ju, Ve, Sa, Ra, Ke — so each planet always sits in the same slot
    and the eye finds it predictably. PDEFS is already in that order. */
-function planetsFixedOrder(){
-  return PDEFS.filter(p=>state.data[p.key]);
+function planetsFixedOrder(data){
+  const src=data||state.data;
+  return PDEFS.filter(p=>src[p.key]);
 }
 
 /* ══ PALETTE UI ════════════════════════════════════════════════════════════ */
@@ -411,7 +695,7 @@ function buildSidebar(){
     const pill=document.createElement('span');
     pill.className='pp'+(state.data[p.key]?' assigned':'')+(state.selectedPlanet===p.key?' sel':'');
     pill.style.background=p.ppbg;pill.style.color=p.ppfg;
-    pill.textContent=p.s;pill.title=p.label;
+    pill.textContent=p.s;pill.dataset.tip='p:'+p.key;
     pill.addEventListener('click',()=>{state.selectedPlanet=(state.selectedPlanet===p.key)?null:p.key;buildSidebar();});
     pp.appendChild(pill);
   });
@@ -468,20 +752,21 @@ function buildSidebar(){
 ──────────────────────────────────────────────────────────────────────────── */
 function planetEntryHTML(p){
   const d=state.data[p.key];const si=SIGNS.indexOf(d.sign);
-  const ann=computeAnnotations();const kar=computeKarakas();
+  const ann=computeAnnotations();const kar=computeKarakas();const P=PAL();
   const dd=Math.floor(d.deg||0),mm=String(Math.floor(((d.deg||0)-dd)*60)).padStart(2,'0');
   const np=nakPada(si,d.deg||0);
   const tags=ann[p.key]?[...ann[p.key]]:[];
   const k=kar[p.key]||'';
-  // Build the karaka-flags segment
+  const q=s=>String(s).replace(/"/g,'&quot;');
   const kfBits=[];
-  if(state.showKarakas&&k)kfBits.push(`<span class="e-kar">${k}</span>`);
-  tags.forEach(t=>kfBits.push(`<span class="e-flag">${t}</span>`));
+  if(state.showKarakas&&k)kfBits.push(`<span class="e-kar" data-tip="k:${k}">${k}</span>`);
+  tags.forEach(t=>{const tx=q(icTx(p.key,t));
+    kfBits.push(t==='R'?`<sup class="e-r" data-tip="R">R</sup>`:ICON_W[t]?iconHTML(t,15,P.text,tx):`<span class="e-flag" data-tip="${t}" data-tx="${tx}">${t}</span>`);});
   const kf=kfBits.length?` ${kfBits.join(' ')}`:'';
-  const deg=`${dd}°${mm}′ ${SIGN_S[si]}`;
-  const lordSup=state.nakLord?`<span class="e-naklord">${np.lord}</span>`:'';
-  const nak=`<span class="e-nak">${np.abbr}</span> ${np.pada}${lordSup}`;
-  return `<span class="entry"><b class="e-name">${p.s}</b>${kf} ${deg} ${nak}</span>`;
+  const deg=`${dd}°${mm}′ <span data-tip="sign" data-tx="${d.sign}">${SIGN_S[si]}</span>`;
+  const lordSup=state.nakLord?`<span class="e-naklord" data-tip="nl" data-tx="${LORD_FULL[np.lord]}">${np.lord}</span>`:'';
+  const nak=`<span class="e-nak" data-tip="nak" data-tx="${np.nak} · pada ${np.pada}">${np.abbr}</span> ${np.pada}${lordSup}`;
+  return `<span class="entry"><b class="e-name" data-tip="p:${p.key}">${p.s}</b>${kf} ${deg} ${nak}</span>`;
 }
 function buildDegBar(){
   const body=el('degbar-body');body.innerHTML='';
@@ -489,7 +774,9 @@ function buildDegBar(){
   if(!ordered.length){body.innerHTML='<div class="degbar-empty">No data yet — assign planets or import from JHora</div>';return;}
   const flow=document.createElement('div');flow.className='degflow';
   flow.style.color=PAL().text;
-  flow.innerHTML=ordered.map(planetEntryHTML).join(' ');
+  flow.innerHTML=[...ordered.map(planetEntryHTML),...extraList().map(p=>{const d=state.extras[p.key];const si=SIGNS.indexOf(d.sign);
+    const dd=Math.floor(d.deg||0),mm=String(Math.floor(((d.deg||0)-dd)*60)).padStart(2,'0');const np=nakPada(si,d.deg||0);
+    return `<span class="entry"><b class="e-name" data-tip="p:${p.key}"><i>${p.s}</i></b> ${dd}°${mm}′ ${SIGN_S[si]} <span class="e-nak">${np.abbr}</span> ${np.pada}${state.nakLord?`<span class="e-naklord">${np.lord}</span>`:''}</span>`;})].join(' ');
   body.appendChild(flow);
 }
 
@@ -500,11 +787,135 @@ const V=1000;
 const NS='http://www.w3.org/2000/svg';
 const F="'Noto Sans',Arial,sans-serif";
 
+/* ══ ICONS — hand-drawn vector glyphs (10 units tall), identical on screen, in
+   the PNG export and in the legend. Monochrome so they survive B/W printing.
+   ↑ Ex · ↓ De · ▵ MT · ⇄ PV · [⇄] SX · ☀ C · ☠ MB · ⌖ DG · Ⓑ B · 🔥 DR ═════════ */
+const _mcv=document.createElement('canvas').getContext('2d');
+const _S=(d,w)=>['path',{d,fill:'none',stroke:'@','stroke-width':w||1.6,'stroke-linecap':'round','stroke-linejoin':'round'}];
+const _Fl=d=>['path',{d,fill:'@',stroke:'none'}];
+const _RAYS=Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,c=Math.cos(a),s=Math.sin(a);return`M${(5+c*3.5).toFixed(2)} ${(5+s*3.5).toFixed(2)}L${(5+c*4.8).toFixed(2)} ${(5+s*4.8).toFixed(2)}`;}).join('');
+const ICON_W={Ex:8,De:8,MT:10,PV:10,SX:14,C:10,MB:9,DG:10,B:10,DR:8};
+const ICON_ORDER=['Ex','De','MT','PV','SX','C','MB','DG','B'];     // order inside a chart cell (DR = sign-level flame, shown in the cell corner)
+const ICON_DEF={
+  Ex:[_S('M4 9.2V1.6M1 4.6L4 1.4L7 4.6',1.9)],
+  De:[_S('M4 .8V8.4M1 5.4L4 8.6L7 5.4',1.9)],
+  MT:[_S('M5 1.2L9.2 8.8H.8Z',1.4),['circle',{cx:5,cy:6.2,r:.9,fill:'@'}]],
+  PV:[_S('M1 3H9M6.8 .9L9 3L6.8 5.1',1.4),_S('M9 7H1M3.2 4.9L1 7L3.2 9.1',1.4)],
+  SX:[_S('M2.6 .6H.8V9.4H2.6',1.4),_S('M11.4 .6H13.2V9.4H11.4',1.4),_S('M3.7 3.3H10.3M8.8 1.8L10.3 3.3L8.8 4.8',1.2),_S('M10.3 6.7H3.7M5.2 5.2L3.7 6.7L5.2 8.2',1.2)],
+  C:[['circle',{cx:5,cy:5,r:2.2,fill:'@'}],_S(_RAYS,1.1)],
+  MB:[_Fl('M4.5 .8C2.3 .8 .9 2.4 .9 4.3C.9 5.6 1.5 6.5 2.4 7V8.9H6.6V7C7.5 6.5 8.1 5.6 8.1 4.3C8.1 2.4 6.7 .8 4.5 .8Z'),['circle',{cx:3.2,cy:4.5,r:1,fill:'#fff'}],['circle',{cx:5.8,cy:4.5,r:1,fill:'#fff'}]],
+  DG:[['circle',{cx:5,cy:5,r:4.3,fill:'none',stroke:'@','stroke-width':1.2}],_Fl('M5 1.9L6.7 5H3.3Z'),_S('M5 8.1L6.7 5H3.3Z',.9)],
+  B:[['circle',{cx:5,cy:5,r:4.3,fill:'none',stroke:'@','stroke-width':1.3}],['text',{x:5,y:5.5,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':6.8,'font-weight':800,fill:'@'},'B']],
+  DR:[_Fl('M4 .6C4.6 2.4 7.2 3.4 7.2 6.4A3.2 3.2 0 0 1 .8 6.4C.8 5 1.5 4.2 2.2 3.4C2.3 4.3 2.8 4.8 3.3 5C3 3.4 3.3 1.8 4 .6Z'),['path',{d:'M4 6.2C3.1 6.9 2.9 7.8 4 8.6C5.1 7.8 4.9 6.9 4 6.2Z',fill:'#fff'}]],
+};
+function iconGroup(k,x,y,h,col,tx){
+  const w=ICON_W[k],g=document.createElementNS(NS,'g');
+  g.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${(h/10).toFixed(4)})`);
+  g.setAttribute('data-tip',k);if(tx)g.setAttribute('data-tx',tx);
+  g.appendChild(mk('rect',{x:-.6,y:-.6,width:w+1.2,height:11.2,fill:'#000','fill-opacity':'0'}));   // generous hover target
+  ICON_DEF[k].forEach(([tag,at,txt])=>{const a={};for(const n in at)a[n]=at[n]==='@'?col:at[n];g.appendChild(mk(tag,a,txt));});
+  return g;
+}
+function iconHTML(k,h,col,tx){
+  const w=ICON_W[k],s=document.createElementNS(NS,'svg');
+  s.setAttribute('width',(w*h/10).toFixed(1));s.setAttribute('height',h);s.setAttribute('viewBox',`-0.6 -0.6 ${w+1.2} 11.2`);
+  s.appendChild(iconGroup(k,0,0,10,col));
+  return`<span class="ic" data-tip="${k}" data-tx="${tx||''}">${s.outerHTML}</span>`;
+}
+const icTx=(k,t)=>(ANN_INFO[k]&&ANN_INFO[k][t])||'';
+function icAnn(src){return null;}   // planet status icons are NOT drawn in the chart cells (they live in the summary); only the Dagdha flame is
+function cellIcons(p,ANN){const s=ANN&&ANN[p.key];return s?ICON_ORDER.filter(t=>s.has(t)):[];}
+const LORD_FULL={Ke:'Ketu',Ve:'Venus',Su:'Sun',Mo:'Moon',Ma:'Mars',Ra:'Rahu',Ju:'Jupiter',Sa:'Saturn',Me:'Mercury'};
+
+/* ══ TOOLTIPS — hover any abbreviation / icon: what it is + a one-line "how to use" ══ */
+const TIPS={
+ 'p:lagna':['Lagna · Ascendant','Sign rising on the eastern horizon at birth — the anchor of the chart.','Count houses from it; its lord and occupants describe body, temperament and life direction.'],
+ 'p:sun':['Sun · Surya','Soul, vitality, authority, father.','Read its sign, house and dignity for confidence and status. Strongest in the 10th.'],
+ 'p:moon':['Moon · Chandra','Mind, emotions, mother, public.','Read for temperament; its nakshatra starts the Vimshottari dasha. Strongest in the 4th.'],
+ 'p:mars':['Mars · Mangala','Drive, courage, siblings, property.','Its house shows where you push hardest. Strongest in the 10th.'],
+ 'p:mercury':['Mercury · Budha','Intellect, speech, trade, skills.','Read for learning and communication. Strongest in the 1st.'],
+ 'p:jupiter':['Jupiter · Guru','Wisdom, wealth, children, dharma.','Houses it sits in and aspects tend to expand. Strongest in the 1st.'],
+ 'p:venus':['Venus · Shukra','Love, comforts, art, partnerships.','Read for relationships and pleasures. Strongest in the 4th.'],
+ 'p:saturn':['Saturn · Shani','Discipline, delay, karma, longevity.','Shows where patience and sustained effort pay off. Strongest in the 7th.'],
+ 'p:rahu':['Rahu · North Node','Craving, foreign, amplifier of its house.','Behaves like its sign lord and house; read those first.'],
+ 'p:ketu':['Ketu · South Node','Detachment, past-life skill, moksha.','Read its sign lord; shows where you are gifted yet indifferent.'],
+ 'p:gulika':['Gulika · Mandi','Saturn\'s son — a shadow point of obstruction.','Its house/sign shows where delays gather; stronger if it joins Lagna, its lord or the Moon.'],
+ 'deg':['Degree','Whole degree of the graha inside its sign (small number beside it).','Compare for conjunction closeness, Gandanta, Vargottama, Mrityu Bhaga. Switch "°Deg" for minutes.'],
+ 'sign':['Sign','Zodiac sign abbreviation.','Hover shows the full sign name.'],
+ 'nak':['Nakshatra · pada','Lunar mansion the graha occupies, with its quarter (pada).','Gives the finer flavour of the graha. The Moon\'s nakshatra sets the dasha sequence.'],
+ 'nl':['Star lord (nakshatra lord)','Vimshottari lord of the nakshatra the graha sits in.','Its sign, house and dignity colour how this graha delivers; also drives Star exchange.'],
+ 'RN':['Sign number','Kalapurusha number of the sign: Aries = R1 … Pisces = R12.','Read the sign at a glance without counting from Aries.'],
+ 'hn':['Sign number','Number of the sign in this house: 1 = Aries … 12 = Pisces.','The Lagna house is marked -Asc-.'],
+ 'AL':['Arudha Lagna (AL · A1)','How the world perceives you — your image.','Compare with Lagna: the gap between self and image. Houses from AL show public results.'],
+ 'UL':['Upapada Lagna (UL · A12)','Arudha of the 12th — the marriage/partner image.','Read its 2nd house and lord for marriage and its durability.'],
+ 'Ax':['Arudha pada (A2–A11)','Image / manifestation of that house.','Shows how that house\'s matters appear outwardly.'],
+ 'Ex':['↑ Exalted (Ucha)','Graha in its sign of highest dignity.','Treat as strong: significations come easily; check the house it occupies.'],
+ 'De':['↓ Debilitated (Neecha)','Graha in its sign of lowest dignity.','Needs support: look for Neecha-bhanga (cancellation) and the lord of the sign.'],
+ 'MT':['△ Moolatrikona','Graha in its Moolatrikona arc — near own-sign strength.','Rate as very strong, just below exaltation.'],
+ 'PV':['⇄ Parivartana (sign exchange)','Two grahas each sit in the other\'s sign.','Read the two houses as linked; both grahas act together. Strong if in kendra/trikona.'],
+ 'SX':['[⇄] Star exchange (Nakshatra parivartana)','Two grahas each sit in a nakshatra ruled by the other.','A subtler, hidden Parivartana: their dashas and transits colour each other.'],
+ 'C':['☀ Combust (Asta)','Graha too close to the Sun, so its significations are scorched.','Read its results as suppressed or ego-driven; check the degree gap.'],
+ 'MB':['☠ Mrityu Bhaga','Graha within 1° of its sensitive "fatal" degree for the sign.','Be cautious with its significations (health, safety) especially in its dasha.'],
+ 'DG':['⌖ Digbala (directional strength)','Graha in its direction-strength house: Ju/Me 1st · Su/Ma 10th · Sa 7th · Mo/Ve 4th.','Treat as confident and powerful in delivering that house\'s results.'],
+ 'B':['Ⓑ Bhadhaka','Lord of the obstructing sign: 11th from a movable Lagna, 9th from fixed, 7th from dual. Also marks the Bhadhaka sign.','Check this graha\'s dasha/transits for unexplained obstacles; its house shows where blocks arise.'],
+ 'DR':['🔥 Dagdha Rashi (burnt sign)','Sign "burnt" by the birth tithi (two signs per tithi; Purnima/Amavasya none).','Grahas and house results in this sign lose some effect; the sign lord\'s results for it weaken.'],
+ 'R':['R · Retrograde','Graha appears to move backward.','Read as intensified, inward or delayed; themes get revisited.'],
+ 'V':['V · Vargottama','Same sign in Rasi (D1) and Navamsha (D9).','Treat the graha as strengthened and reliable.'],
+ 'GY+':['GY+ · Graha Yuddha winner','Within 1° of another planet and ahead in the war.','Gains strength; its results are favoured.'],
+ 'GY−':['GY− · Graha Yuddha loser','Within 1° of another planet and defeated.','Its results are diminished; look to the winner.'],
+ 'GD':['GD · Gandanta','Junction of water and fire signs (Cn/Sc/Pi → Le/Sg/Ar).','A karmic knot: sensitive, especially for Lagna, Moon or lords.'],
+ 'PB':['PB · Pushkara Bhaga','Graha at a nourishing "Pushkara" degree.','Supportive: blesses what it touches.'],
+ 'PN':['PN · Pushkara Navamsha','Graha in a Pushkara navamsha.','Supportive: mild protection and growth.'],
+ 'N64':['N64 · 64th Navamsha','Graha in the 64th navamsha from Lagna/Moon.','A traditional sensitivity marker; check its dasha for trouble.'],
+ 'D22':['D22 · 22nd Drekkana (Khara)','Graha in the 22nd drekkana from Lagna/Moon.','A traditional sensitivity marker for health/longevity matters.'],
+ 'k:AK':['AK · Atmakaraka','Highest-degree graha: the soul\'s significator.','Read its Navamsha (Karakamsha) for life purpose.'],
+ 'k:AmK':['AmK · Amatyakaraka','Second highest: career and counsel.','Look here for profession and advisors.'],
+ 'k:BK':['BK · Bhratrukaraka','Third: siblings and courage.','Read for siblings, allies.'],
+ 'k:MK':['MK · Matrukaraka','Fourth: mother and nurture.','Read for mother and home.'],
+ 'k:PK':['PK · Putrakaraka','Fifth: children and creativity.','Read for children and merit.'],
+ 'k:GK':['GK · Gnatikaraka','Sixth: rivals, relatives, obstacles.','Read for disputes and illness.'],
+ 'k:DK':['DK · Darakaraka','Lowest degree: spouse significator.','Read for the partner and partnership style.'],
+};
+(function(){
+  const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
+  let cur=null;
+  const place=e=>{const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+18;
+    if(x+w>innerWidth-8)x=Math.max(8,e.clientX-w-12);if(y+h>innerHeight-8)y=Math.max(8,e.clientY-h-14);
+    tip.style.left=x+'px';tip.style.top=y+'px';};
+  document.addEventListener('mouseover',e=>{
+    const el2=e.target.closest&&e.target.closest('[data-tip]');
+    if(!el2){cur=null;tip.classList.remove('show');return;}
+    if(el2===cur){place(e);return;}
+    const T=TIPS[el2.getAttribute('data-tip')];if(!T){cur=null;tip.classList.remove('show');return;}
+    cur=el2;const tx=el2.getAttribute('data-tx');
+    tip.innerHTML=`<div class="tt">${T[0]}</div><div>${T[1]}</div>${tx?`<div class="tx">${tx}</div>`:''}<div class="tu"><b>Use:</b> ${T[2]}</div>`;
+    place(e);tip.classList.add('show');
+  });
+  document.addEventListener('mousemove',e=>{if(cur)place(e);});
+  document.addEventListener('mouseleave',()=>{cur=null;tip.classList.remove('show');});
+  window.addEventListener('scroll',()=>{cur=null;tip.classList.remove('show');},true);
+})();
+
 function mk(tag,attrs,txt){
   const e=document.createElementNS(NS,tag);
   Object.entries(attrs).forEach(([k,val])=>e.setAttribute(k,val));
   if(txt!=null)e.textContent=String(txt);
   return e;
+}
+/* Aesthetic frame helpers (export + screen): the grid lines live in a group
+   clipped to a rounded rect, so line ends follow the soft corners; a crisp
+   rounded outer frame is drawn on top. Frame is inset so its stroke is
+   never cropped by the canvas edge. */
+const FR_IN=4,FR_R=26;
+function roundClipG(svg,id){
+  const defs=document.createElementNS(NS,'defs');
+  defs.appendChild(mk('clipPath',{id}));
+  defs.firstChild.appendChild(mk('rect',{x:FR_IN,y:FR_IN,width:V-FR_IN*2,height:V-FR_IN*2,rx:FR_R,ry:FR_R}));
+  svg.appendChild(defs);
+  const g=mk('g',{'clip-path':`url(#${id})`});svg.appendChild(g);return g;
+}
+function roundFrame(svg,P){
+  svg.appendChild(mk('rect',{x:FR_IN,y:FR_IN,width:V-FR_IN*2,height:V-FR_IN*2,rx:FR_R,ry:FR_R,fill:'none',stroke:P.line,'stroke-width':'6'}));
 }
 function screenSz(){
   const H=window.innerHeight-44-36-20-92-14;
@@ -514,72 +925,121 @@ function screenSz(){
 /* Estimated character length of a cell label, for the shrink-to-fit sizing
    loop only (never rendered as-is). Mirrors what appendPlanetLabel() below
    will actually draw, so the auto-sized font never clips or overlaps. */
-function estLabelLen(p){
+function estLabelLen(p, data, nIc){
+  const src=data||state.data;
   const nm=p.key==='lagna'?`-${p.s}-`:p.s;
-  const d=state.data[p.key],deg=d?d.deg:null;
-  if(deg==null)return nm.length;
+  const d=p.x?state.extras[p.key]:src[p.key],deg=d?d.deg:null;
+  const ic=(nIc&&nIc.length)?nIc.reduce((a,k)=>a+(ICON_W[k]*0.062+0.12)/0.58,0)+0.3:0;   // icon widths in character units
+  if(deg==null)return nm.length+ic;
+  const rx=d.retro?0.7:0;
   if(state.degInChart){
     const dd=Math.floor(deg),mm=Math.floor((deg-dd)*60);
-    return`${nm} ${dd}°${String(mm).padStart(2,'0')}′`.length;
+    return`${nm} ${dd}°${String(mm).padStart(2,'0')}′`.length+rx*2+ic;
   }
   // Degree-only superscript renders smaller, so it costs roughly 0.6 of a
-  // full-size character per digit (1 digit for 0-9°, 2 digits for 10-29°).
-  return nm.length+String(Math.floor(deg)).length*0.6;
+  // full-size character per digit (1 digit for 0-9°, 2 digit for 10-29°).
+  return nm.length+String(Math.floor(deg)).length*0.6+rx+ic;
 }
 /* Renders one planet's cell label as a single <text> made of tspans:
    the graha abbreviation at full size, plus its whole-degree number
    (minutes dropped) as a small superscript in the palette's subdued
-   "num" tone — a quiet, print-friendly cue for reading degree order at
-   a glance. When the "°Deg" toggle is on, the precise degree+minutes are
-   shown inline instead (unchanged, higher-detail mode). */
-function appendPlanetLabel(svg,p,x,y,fs,anchor){
+   "num" tone. When the "°Deg" toggle is on, the precise degree+minutes are
+   shown inline instead. `ics` = status icons (Ex/De/PV/SX/C/DG/B …) drawn as
+   vector glyphs right after the label; the whole group stays centred in the
+   North chart. Every part carries a data-tip for the hover tooltip. */
+function appendPlanetLabel(svg,p,x,y,fs,anchor,data,ics){
+  ics=ics||[];
+  const src=data||state.data;
   const P=PAL();
   const nm=p.key==='lagna'?`-${p.s}-`:p.s;
+  const d=p.x?state.extras[p.key]:src[p.key],deg=d?d.deg:null;
   const t=mk('text',{x,y,'text-anchor':anchor,'dominant-baseline':'middle','font-family':F,'font-size':fs,'font-weight':'700',fill:P.text});
-  t.appendChild(mk('tspan',{},nm));
-  const d=state.data[p.key],deg=d?d.deg:null;
+  const tip='p:'+p.key;
+  if(p.x)t.appendChild(mk('tspan',{'font-style':'italic','font-weight':'500','font-size':Math.round(fs*0.82),'data-tip':tip},nm));
+  else t.appendChild(mk('tspan',{'data-tip':tip},nm));
+  const supFs=Math.max(9,Math.round(fs*0.55)),smFs=Math.round(fs*0.7);
+  let w0=0;const wd=(s,wt,sz)=>{_mcv.font=`${wt} ${sz}px ${F}`;return _mcv.measureText(s).width;};
+  if(ics.length)w0+=p.x?wd(nm,500,Math.round(fs*0.82)):wd(nm,700,fs);
   if(deg!=null){
     if(state.degInChart){
-      const dd=Math.floor(deg),mm=Math.floor((deg-dd)*60);
-      t.appendChild(mk('tspan',{'font-size':Math.round(fs*0.7),'font-weight':'600',fill:P.text},` ${dd}°${String(mm).padStart(2,'0')}′`));
+      const dd=Math.floor(deg),mm=Math.floor((deg-dd)*60),ds=` ${dd}°${String(mm).padStart(2,'0')}′`;
+      t.appendChild(mk('tspan',{'font-size':smFs,'font-weight':'600',fill:P.text,'data-tip':'deg'},ds));
+      if(ics.length)w0+=wd(ds,600,smFs);
+      if(d.retro){t.appendChild(mk('tspan',{'font-size':smFs,'font-weight':'700','font-style':'italic',fill:P.text,'data-tip':'R'},' R'));if(ics.length)w0+=wd(' R',700,smFs);}
     }else{
       const dd=Math.floor(deg);
-      const supFs=Math.max(9,Math.round(fs*0.55));
       const upx=Math.round(fs*0.32);
-      t.appendChild(mk('tspan',{'font-size':supFs,'font-weight':'700',fill:P.num,dy:-upx},String(dd)));
+      t.appendChild(mk('tspan',{'font-size':supFs,'font-weight':'700',fill:P.num,dy:-upx,'data-tip':'deg'},String(dd)));
+      if(ics.length)w0+=wd(String(dd),700,supFs);
+      // Retrograde: a small italic R beside the degree — only when retrograde
+      if(d.retro){t.appendChild(mk('tspan',{'font-size':supFs,'font-weight':'700','font-style':'italic',fill:P.text,'data-tip':'R'},'\u2009R'));if(ics.length)w0+=wd('\u2009R',700,supFs);}
     }
   }
+  if(!ics.length){svg.appendChild(t);return;}
+  const ih=fs*0.62,gap=fs*0.2,ig=fs*0.12;
+  const iw=ics.reduce((s,k)=>s+ICON_W[k]*ih/10,0)+(ics.length-1)*ig;
+  let sx=x;
+  if(anchor==='middle'){sx=x-(w0+gap+iw)/2;sx=Math.max(16,Math.min(sx,V-16-(w0+gap+iw)));t.setAttribute('text-anchor','start');t.setAttribute('x',sx.toFixed(2));}
   svg.appendChild(t);
+  let ix=sx+w0+gap;const iy=y-fs*0.07-ih/2;
+  ics.forEach(k=>{svg.appendChild(iconGroup(k,ix,iy,ih,P.text,icTx(p.key,k)));ix+=ICON_W[k]*ih/10+ig;});
 }
 
 /* ── SOUTH INDIAN ──────────────────────────────────────────────────────── */
 const SOUTH_GRID=[11,0,1,2, 10,-1,-1,3, 9,-1,-1,4, 8,7,6,5];
 
-function buildSouthSVG(){
-  const li=lagnaIdx();const CS=V/4;const dv=v('m-div')||'D1';
+/* data: optional planet positions (defaults to birth). centerLabel: text in
+   the central square (defaults to Div field). Used for both birth South and
+   transit South charts. */
+function buildSouthSVG(data, centerLabel){
+  const src=data||state.data;
+  const li=lagnaIdx(src);const CS=V/4;const dv=centerLabel!=null?centerLabel:(v('m-div')||'D1');
   const P=PAL();
   const svg=document.createElementNS(NS,'svg');
   svg.setAttribute('xmlns',NS);svg.setAttribute('width',V);svg.setAttribute('height',V);
   svg.setAttribute('viewBox',`0 0 ${V} ${V}`);
   svg.appendChild(mk('rect',{width:V,height:V,fill:'#fff'}));
-  svg.appendChild(mk('rect',{x:0,y:0,width:V,height:V,fill:'none',stroke:P.line,'stroke-width':'5'}));
+  const G=roundClipG(svg,'rc-s');
+  const SOFT={stroke:P.line,'stroke-width':'2.5','stroke-opacity':'0.55'};
+  const ARU=(src===state.data)?computeArudhas():{};   // Arudha padas: italic corner label, no brackets
+  const ANN=icAnn(src),icOf=p=>cellIcons(p,ANN);       // status icons only for the birth chart
   SOUTH_GRID.forEach((si,idx)=>{
     const col=idx%4,row=Math.floor(idx/4);const cx=col*CS,cy=row*CS;
     if(si===-1){
       if(idx===5){
-        svg.appendChild(mk('rect',{x:CS,y:CS,width:CS*2,height:CS*2,fill:'#fff',stroke:P.line,'stroke-width':'3'}));
-        svg.appendChild(mk('text',{x:CS*2,y:CS*2,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':'52','font-weight':'800',fill:P.text},dv));
+        G.appendChild(mk('rect',{x:CS,y:CS,width:CS*2,height:CS*2,fill:'#fff',...SOFT}));
+        // Smaller font when center label is a date (longer than D1)
+        const cfs=String(dv).length>4?36:52;
+        svg.appendChild(mk('text',{x:CS*2,y:CS*2,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':String(cfs),'font-weight':'800',fill:P.text},dv));
       }
       return;
     }
-    svg.appendChild(mk('rect',{x:cx,y:cy,width:CS,height:CS,fill:'#fff',stroke:P.line,'stroke-width':'3'}));
-    const planets=planetsInSign(si);const cnt=planets.length;if(!cnt)return;
+    G.appendChild(mk('rect',{x:cx,y:cy,width:CS,height:CS,fill:'#fff',...SOFT}));
+    if(state.kala)svg.appendChild(mk('text',{x:cx+CS-12,y:cy+CS-12,'data-tip':'RN','text-anchor':'end','font-family':F,'font-size':'22','font-weight':'600',fill:P.num},`R${si+1}`));
+    // Sign-level marks (flame = Dagdha Rashi, Ⓑ = Bhadhaka sign) sit in the top-right corner; Arudha labels move down one row
+    const mkS=(src===state.data)?signMarks(si):[];let aruY0=cy+28;
+    if(mkS.length){let ix=cx+CS-12;const ih=22;mkS.slice().reverse().forEach(k=>{ix-=ICON_W[k]*ih/10;svg.appendChild(iconGroup(k,ix,cy+13,ih,P.text,signMarkTx(k,si)));ix-=8;});aruY0=cy+58;}
+    if(ARU[si]){const nm=ARU[si];for(let q=0,qi=0;q<nm.length;q+=2,qi++){
+      const t=mk('text',{x:cx+CS-12,y:aruY0+qi*25,'text-anchor':'end','font-family':F,'font-size':'22','font-style':'italic','font-weight':'600',fill:P.text});
+      nm.slice(q,q+2).forEach((a2,ai)=>{if(ai)t.appendChild(mk('tspan',{},' '));t.appendChild(mk('tspan',{'data-tip':/^A\d+$/.test(a2)?'Ax':a2},a2));});
+      svg.appendChild(t);}}
+    const planets=planetsInSign(si,src);const cnt=planets.length;if(!cnt)return;
+    // The fixed South Indian grid traces Aries→Virgo as a forward path (top
+    // row left-to-right, then down the right side) but Libra→Pisces as the
+    // reverse path (bottom row right-to-left, then up the left side). So
+    // "low degree first" only reads intuitively for the first half; for
+    // Libra..Pisces the stack needs to run high→low to stay visually
+    // continuous with the rest of the ring. planetsInSign() already sorts
+    // ascending, so reversing it here gives exactly that, with no separate
+    // sort needed.
+    if(si>=6)planets.reverse();
     const PAD=16;const usableW=CS-PAD*2,usableH=CS-PAD*2;
     let fs=state.degInChart?28:(cnt<=2?50:cnt<=3?44:cnt<=5?36:30);
-    for(;fs>=14;fs--){const stackH=cnt*fs*1.18;const maxChars=Math.max(...planets.map(p=>estLabelLen(p)));const estW=maxChars*fs*0.58;if(stackH<=usableH&&estW<=usableW)break;}
+    for(;fs>=14;fs--){const stackH=cnt*fs*1.18;const maxChars=Math.max(...planets.map(p=>estLabelLen(p,src,icOf(p))));const estW=maxChars*fs*0.58;if(stackH<=usableH&&estW<=usableW)break;}
     const lineH=fs*1.18,totalH=cnt*lineH;const startY=cy+PAD+fs*0.55+(usableH-totalH)/2;
-    planets.forEach((p,pi)=>{appendPlanetLabel(svg,p,cx+PAD,startY+pi*lineH,fs,'start');});
+    planets.forEach((p,pi)=>{appendPlanetLabel(svg,p,cx+PAD,startY+pi*lineH,fs,'start',src,icOf(p));});
   });
+  roundFrame(svg,P);
   return svg;
 }
 
@@ -593,28 +1053,37 @@ const N_POLY=[
 const N_CEN=N_POLY.map(poly=>{const n=poly.length;return[poly.reduce((s,p)=>s+p[0],0)/n,poly.reduce((s,p)=>s+p[1],0)/n];});
 const N_NUM=N_POLY.map((poly,i)=>{const c=N_CEN[i];let best=poly[0],bd=Infinity;poly.forEach(p=>{const d=(p[0]-0.5)**2+(p[1]-0.5)**2;if(d<bd){bd=d;best=p;}});return[c[0]+(best[0]-c[0])*0.45,c[1]+(best[1]-c[1])*0.45];});
 
-function buildNorthSVG(){
-  const li=lagnaIdx();const P=PAL();
+function buildNorthSVG(data){
+  const src=data||state.data;
+  const li=lagnaIdx(src);const P=PAL();
+  const ANN=icAnn(src),icOf=p=>cellIcons(p,ANN);
   const svg=document.createElementNS(NS,'svg');
   svg.setAttribute('xmlns',NS);svg.setAttribute('width',V);svg.setAttribute('height',V);
   svg.setAttribute('viewBox',`0 0 ${V} ${V}`);
   svg.appendChild(mk('rect',{width:V,height:V,fill:'#fff'}));
-  const FR={stroke:P.line,'stroke-width':'5','stroke-linejoin':'round'};
-  const IN={stroke:P.line,'stroke-width':'4','stroke-linejoin':'round'};
-  svg.appendChild(mk('rect',{x:0,y:0,width:V,height:V,fill:'none',...FR}));
-  svg.appendChild(mk('polygon',{points:`${V/2},0 ${V},${V/2} ${V/2},${V} 0,${V/2}`,fill:'none',...IN}));
-  svg.appendChild(mk('line',{x1:0,y1:0,x2:V,y2:V,...IN}));
-  svg.appendChild(mk('line',{x1:V,y1:0,x2:0,y2:V,...IN}));
+  const G=roundClipG(svg,'rc-n');
+  const IN={stroke:P.line,'stroke-width':'3','stroke-opacity':'0.7','stroke-linejoin':'round','stroke-linecap':'round'};
+  G.appendChild(mk('polygon',{points:`${V/2},0 ${V},${V/2} ${V/2},${V} 0,${V/2}`,fill:'none',...IN}));
+  G.appendChild(mk('line',{x1:0,y1:0,x2:V,y2:V,...IN}));
+  G.appendChild(mk('line',{x1:V,y1:0,x2:0,y2:V,...IN}));
+  roundFrame(svg,P);
   if(li!==-1){
+    const ARU=computeArudhas();
     N_NUM.forEach((np,i)=>{
       const rashi=(li+i)%12+1;
+      const arn=ARU[(li+i)%12];
+      if(arn){const t=mk('text',{x:np[0]*V,y:np[1]*V+(i===0?34:30),'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':'22','font-style':'italic','font-weight':'600',fill:P.text});
+        arn.forEach((a2,ai)=>{if(ai)t.appendChild(mk('tspan',{},' '));t.appendChild(mk('tspan',{'data-tip':/^A\d+$/.test(a2)?'Ax':a2},a2));});svg.appendChild(t);}
+      // Sign-level marks (flame = Dagdha Rashi, Ⓑ = Bhadhaka sign), just right of the sign number
+      const mkN=(src===state.data)?signMarks((li+i)%12):[];
+      if(mkN.length){let ix=np[0]*V+(i===0?96:30);const ih=24;mkN.forEach(k=>{svg.appendChild(iconGroup(k,ix,np[1]*V-ih/2-1,ih,P.text,signMarkTx(k,(li+i)%12)));ix+=ICON_W[k]*ih/10+6;});}
       if(i===0){
         // H1 (Lagna): fold the Ascendant into the house-number label as
         // "-Asc-10" — this frees a line in the (often crowded) lagna kite,
         // since "As" no longer needs its own row in the planet stack.
-        svg.appendChild(mk('text',{x:np[0]*V,y:np[1]*V,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':'32','font-weight':'800',fill:P.line},`-Asc-${rashi}`));
+        svg.appendChild(mk('text',{x:np[0]*V,y:np[1]*V,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':'32','font-weight':'800','data-tip':'p:lagna',fill:P.line},`-Asc-${state.kala?'R':''}${rashi}`));
       }else{
-        svg.appendChild(mk('text',{x:np[0]*V,y:np[1]*V,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':'28','font-weight':'700',fill:P.num},rashi));
+        svg.appendChild(mk('text',{x:np[0]*V,y:np[1]*V,'text-anchor':'middle','dominant-baseline':'middle','font-family':F,'font-size':'28','font-weight':'700','data-tip':'hn',fill:P.num},(state.kala?'R':'')+rashi));
       }
     });
   }
@@ -622,13 +1091,13 @@ function buildNorthSVG(){
     const signIdx=li!==-1?(li+i)%12:i;
     // In the North chart the Ascendant is folded into the "-Asc-N" house label,
     // so omit the lagna from the planet stack here (South chart keeps showing it).
-    const planets=planetsInSign(signIdx).filter(p=>p.key!=='lagna');const cnt=planets.length;if(!cnt)return;
+    const planets=planetsInSign(signIdx,src).filter(p=>p.key!=='lagna');const cnt=planets.length;if(!cnt)return;
     const hcx=c[0]*V,hcy=c[1]*V;const isKite=[0,3,6,9].includes(i);
     const availW=(isKite?0.24:0.20)*V;const availH=(isKite?0.22:0.16)*V;
     let fs=state.degInChart?26:(cnt<=2?48:cnt<=3?42:cnt<=5?34:28);
-    for(;fs>=14;fs--){const stackH=cnt*fs*1.16;const maxChars=Math.max(...planets.map(p=>estLabelLen(p)));const estW=maxChars*fs*0.58;if(stackH<=availH*1.7&&estW<=availW*1.6)break;}
+    for(;fs>=14;fs--){const stackH=cnt*fs*1.16;const maxChars=Math.max(...planets.map(p=>estLabelLen(p,src,icOf(p))));const estW=maxChars*fs*0.58;if(stackH<=availH*1.7&&estW<=availW*(planets.some(p=>icOf(p).length)?1.2:1.6))break;}
     const lineH=fs*1.16,totalH=cnt*lineH,startY=hcy-totalH/2+lineH/2;
-    planets.forEach((p,pi)=>{appendPlanetLabel(svg,p,hcx,startY+pi*lineH,fs,'middle');});
+    planets.forEach((p,pi)=>{appendPlanetLabel(svg,p,hcx,startY+pi*lineH,fs,'middle',src,icOf(p));});
   });
   return svg;
 }
@@ -652,9 +1121,96 @@ function planetEntryRuns(p){
   const tags=ann[p.key]?[...ann[p.key]]:[];const k=kar[p.key]||'';
   const runs=[{t:p.s,w:'700',c:P.text}];
   if(state.showKarakas&&k)runs.push({t:' '+k,w:'400',c:P.line});
-  tags.forEach(tg=>{runs.push({t:' ',w:'400',c:P.line});runs.push({t:tg,w:'400',c:P.line,u:true});});
+  tags.forEach(tg=>{
+    if(tg==='R')runs.push({t:'R',w:'700',c:P.text,sup:true});             // retrograde: superscript, no underline
+    else if(ICON_W[tg])runs.push({ic:tg,c:P.text,tx:icTx(p.key,tg)});      // icon tags: vector glyph
+    else{runs.push({t:' ',w:'400',c:P.line});runs.push({t:tg,w:'400',c:P.line,u:true});}});
   runs.push({t:` ${dd}°${mm}′ ${SIGN_S[si]} `,w:'400',c:P.text});
   runs.push({t:`${np.abbr} ${np.pada}`,w:'400',c:P.text,i:true});
+  if(state.nakLord)runs.push({t:np.lord,w:'700',c:P.text,sup:true});
+  return runs;
+}
+/* Run layout shared by the summary table / sidebar. Runs may be text ({t,w,c,u,i,sup}) or an
+   icon ({ic}). Text between icons is drawn as one <text>; each icon is a vector group. Widths are
+   measured with a canvas so icons and the following text land in the right place. */
+const iconH=fs=>fs*0.62,iconAdv=(k,fs)=>ICON_W[k]*iconH(fs)/10+fs*0.2;
+function runW(r,fs){
+  if(r.ic)return iconAdv(r.ic,fs);
+  const size=r.sup?Math.round(fs*0.62):fs;_mcv.font=`${r.w==='700'?'700':'400'} ${r.i?'italic ':''}${size}px ${F}`;return _mcv.measureText(r.t).width;
+}
+const runsWidth=(runs,fs)=>runs.reduce((s,r)=>s+runW(r,fs),0);
+function drawRuns(svg,runs,x,y,fs){
+  let cur=[],cx=x;
+  const flush=()=>{
+    if(!cur.length)return;
+    const m=cur[0].t.match(/^\s+/);                        // SVG trims leading blanks of a <text>: advance by them ourselves
+    if(m){cx+=runW({...cur[0],t:m[0]},fs);cur[0]={...cur[0],t:cur[0].t.slice(m[0].length)};}
+    if(cur[0].t===''){cur.shift();}
+    if(cur.length){const t=mk('text',{x:cx.toFixed(2),y,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':fs,'xml:space':'preserve'});
+      appendRunsTspan(t,cur,fs);svg.appendChild(t);cx+=runsWidth(cur,fs);}
+    cur=[];
+  };
+  runs.forEach(r=>{
+    if(r.ic){flush();const h=iconH(fs);svg.appendChild(iconGroup(r.ic,cx+fs*0.12,y-fs*0.07-h/2,h,r.c,r.tx));cx+=iconAdv(r.ic,fs);}
+    else cur.push(r);
+  });
+  flush();
+}
+/* ── LEGEND — one strip under the export, printed ONLY for abbreviations that
+   actually appear on this chart (flags, karakas, Gk, Arudhas, R#). ───────── */
+const TAG_LEGEND=[['R','Retrograde'],['V','Vargottama'],['Ex','Exalted'],['De','Debilitated'],['MT','Moolatrikona'],['PV','Parivartana (sign exchange)'],['SX','Star exchange (nakshatra parivartana)'],['C','Combust'],['GY+','Graha Yuddha winner'],['GY−','Graha Yuddha loser'],['MB','Mrityu Bhaga'],['GD','Gandanta'],['PB','Pushkara Bhaga'],['PN','Pushkara Navamsha'],['N64','64th Navamsha from As/Mo'],['D22','22nd Drekkana (Khara) from As/Mo'],['DG','Digbala (directional strength)'],['B','Bhadhaka (obstruction lord)'],['DR','Dagdha Rashi (burnt sign)']];
+const KARAKA_LEGEND=[['AK','Atmakaraka'],['AmK','Amatyakaraka'],['BK','Bhratrukaraka'],['MK','Matrukaraka'],['PK','Putrakaraka'],['GK','Gnatikaraka'],['DK','Darakaraka']];
+function legendItems(){
+  const items=[],used=new Set();
+  Object.values(computeAnnotations()).forEach(st=>st.forEach(t=>used.add(t)));
+  if(dagdhaSigns().length)used.add('DR');           // sign-level flames count even with no graha inside
+  if(bhadhaka())used.add('B');
+  TAG_LEGEND.forEach(([t,d])=>{if(used.has(t))items.push([t,d]);});
+  if(state.showKarakas){const ks=new Set(Object.values(computeKarakas()));KARAKA_LEGEND.forEach(([t,d])=>{if(ks.has(t))items.push([t,d]);});}
+  if(extraList().length)items.push(['Gk','Gulika (Mandi)']);
+  const an=new Set();Object.values(computeArudhas()).forEach(a=>a.forEach(x=>an.add(x)));
+  if(an.has('AL'))items.push(['AL','Arudha Lagna']);
+  if([...an].some(x=>/^A\d+$/.test(x)))items.push(['A2–A11','Arudha pada of that house']);
+  if(an.has('UL'))items.push(['UL','Upapada (A12)']);
+  if(state.kala)items.push(['R1–R12','Sign number, Aries = R1']);
+  return items;
+}
+/* Legend strip: icon tags are drawn as their glyph, the rest as bold abbreviations. */
+function buildLegendSVG(w){
+  const items=legendItems();if(!items.length)return null;
+  const P=PAL(),FS=28,LH=40,PADX=26,PADY=8,SEP='   ·   ',IH=FS*0.74;
+  const mw=(t,b)=>{_mcv.font=`${b?'700':'400'} ${FS}px ${F}`;return _mcv.measureText(t).width;};
+  const labW=a=>ICON_W[a]?ICON_W[a]*IH/10:mw(a,true);
+  const gapW=mw(' ',false),sepW=mw(SEP,false);
+  const itemW=([a,d])=>labW(a)+gapW+mw(d,false);
+  const lines=[];let cur=[],cw=0;const maxW=w-PADX*2;
+  items.forEach(it=>{const iw=itemW(it),sw=cur.length?sepW:0;
+    if(cur.length&&cw+sw+iw>maxW){lines.push(cur);cur=[];cw=0;}
+    cw+=(cur.length?sepW:0)+iw;cur.push(it);});
+  if(cur.length)lines.push(cur);
+  const h=PADY*2+lines.length*LH;
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('xmlns',NS);svg.setAttribute('width',w);svg.setAttribute('height',h);svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  svg.appendChild(mk('rect',{width:w,height:h,fill:'#fff'}));
+  const T=(x,y,s,wt)=>mk('text',{x:x.toFixed(2),y,'dominant-baseline':'middle','font-family':F,'font-size':FS,'font-weight':wt,fill:P.text},s);
+  lines.forEach((ln,li2)=>{
+    const y=PADY+li2*LH+LH/2;let x=PADX;
+    ln.forEach(([a,d],ii)=>{
+      if(ii){const dm=mw('·',false);svg.appendChild(T(x+(sepW-dm)/2,y,'·','400'));x+=sepW;}
+      if(ICON_W[a]){svg.appendChild(iconGroup(a,x,y-FS*0.05-IH/2,IH,P.text));}
+      else svg.appendChild(T(x,y,a,'700'));
+      x+=labW(a)+gapW;
+      svg.appendChild(T(x,y,d,'400'));x+=mw(d,false);
+    });});
+  injectFont(svg);
+  return{svg,h,str:(new XMLSerializer()).serializeToString(svg)};
+}
+function extraList(){return state.showExtras?EXTRA_DEFS.filter(p=>state.extras[p.key]):[];}
+function extraEntryRuns(p){
+  const P=PAL();const d=state.extras[p.key];const si=SIGNS.indexOf(d.sign);
+  const dd=Math.floor(d.deg||0),mm=String(Math.floor(((d.deg||0)-dd)*60)).padStart(2,'0');
+  const np=nakPada(si,d.deg||0);
+  const runs=[{t:p.s,w:'700',c:P.text,i:true},{t:` ${dd}°${mm}′ ${SIGN_S[si]} `,w:'400',c:P.text},{t:`${np.abbr} ${np.pada}`,w:'400',c:P.text,i:true}];
   if(state.nakLord)runs.push({t:np.lord,w:'700',c:P.text,sup:true});
   return runs;
 }
@@ -674,36 +1230,27 @@ function buildTableSVG(w){
   const P=PAL();
   const ordered=planetsFixedOrder();
   if(!ordered.length)return null;
-  const PAD=8, FS=50, LH=74;
-  const entries=ordered.map(p=>({runs:planetEntryRuns(p)}));
-  // Measure real text widths with a canvas — exact, so lines fill the full width.
-  const _mc=document.createElement('canvas').getContext('2d');
-  const measure=(s,bold)=>{_mc.font=`${bold?'700':'400'} ${FS}px ${F}`;return _mc.measureText(s).width;};
-  const entW=e=>e.runs.reduce((s,r)=>s+measure(r.t,r.w==='700'),0);
-  const SEP='    ';
-  const sepW=measure(SEP,false);
-  const maxW=w-PAD*2;
+  const PADX=26, PADY=16, FS=50, LH=74;
+  const entries=[...ordered.map(p=>({runs:planetEntryRuns(p)})),...extraList().map(p=>({runs:extraEntryRuns(p)}))];
+  entries.forEach(e=>{e.w=runsWidth(e.runs,FS);});
+  _mcv.font=`400 ${FS}px ${F}`;const sepW=_mcv.measureText('    ').width;
+  const maxW=w-PADX*2;
   const lines=[];let cur=[];let curW=0;
   entries.forEach(e=>{
-    const ew=entW(e);
-    const add=(curW>0?sepW:0)+ew;
-    if(curW>0 && curW+add>maxW){lines.push(cur);cur=[];curW=0;cur.push(e);curW=ew;}
+    const add=(curW>0?sepW:0)+e.w;
+    if(curW>0 && curW+add>maxW){lines.push(cur);cur=[e];curW=e.w;}
     else{cur.push(e);curW+=add;}
   });
   if(cur.length)lines.push(cur);
-  const TH=PAD+lines.length*LH+PAD;
+  const TH=PADY*2+lines.length*LH;
   const svg=document.createElementNS(NS,'svg');
   svg.setAttribute('xmlns',NS);svg.setAttribute('width',w);svg.setAttribute('height',TH);
   svg.setAttribute('viewBox',`0 0 ${w} ${TH}`);
   svg.appendChild(mk('rect',{width:w,height:TH,fill:'#fff'}));
+  svg.appendChild(mk('rect',{x:1.5,y:1.5,width:w-3,height:TH-3,rx:24,ry:24,fill:'#fff',stroke:P.line,'stroke-width':'2','stroke-opacity':'0.25'}));
   lines.forEach((line,li)=>{
-    const y=PAD+li*LH+LH/2;
-    const textEl=mk('text',{x:PAD,y,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':FS});
-    line.forEach((e,ei)=>{
-      if(ei>0)textEl.appendChild(mk('tspan',{'font-weight':'400',fill:P.text,'xml:space':'preserve'},SEP));
-      appendRunsTspan(textEl,e.runs,FS);
-    });
-    svg.appendChild(textEl);
+    const y=PADY+li*LH+LH/2;let x=PADX;
+    line.forEach(e=>{drawRuns(svg,e.runs,x,y,FS);x+=e.w+sepW;});
   });
   return svg;
 }
@@ -714,31 +1261,33 @@ function buildTableSVG(w){
 function buildSidebarSVG(w,targetH){
   const ordered=planetsFixedOrder();
   if(!ordered.length)return null;
+  const P=PAL();
   const entries=ordered.map(p=>planetEntryRuns(p));
   const cnt=entries.length;
   const PADX=10,PADY=6;
   const maxW=w-PADX*2;
+  const capFs=20,CAP=Math.round(capFs*1.5)+12;   // caption + hairline band
   const _mc=document.createElement('canvas').getContext('2d');
   const measure=(s,bold,fs)=>{_mc.font=`${bold?'700':'400'} ${fs}px ${F}`;return _mc.measureText(s).width;};
-  const entryWidth=(runs,fs)=>runs.reduce((s,r)=>s+measure(r.t,r.w==='700',r.sup?Math.round(fs*0.62):fs),0);
+  const entryWidth=(runs,fs)=>runsWidth(runs,fs);
   let fs=46;
   for(;fs>=20;fs-=2){
     const lh=fs*1.5;
-    if(cnt*lh>targetH)continue;
+    if(cnt*lh>targetH-CAP)continue;
     const maxEW=Math.max(...entries.map(runs=>entryWidth(runs,fs)));
     if(maxEW<=maxW)break;
   }
   const lh=fs*1.5;
-  const TH=cnt*lh+PADY*2;
+  const TH=CAP+cnt*lh+PADY*2;
   const svg=document.createElementNS(NS,'svg');
   svg.setAttribute('xmlns',NS);svg.setAttribute('width',w);svg.setAttribute('height',TH);
   svg.setAttribute('viewBox',`0 0 ${w} ${TH}`);
   svg.appendChild(mk('rect',{width:w,height:TH,fill:'#fff'}));
+  svg.appendChild(mk('text',{x:PADX,y:PADY+capFs*0.7,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':capFs,'font-weight':'700',fill:P.num,'letter-spacing':'2'},'PLANETARY POSITIONS'));
+  svg.appendChild(mk('line',{x1:PADX,y1:CAP-6,x2:w-PADX,y2:CAP-6,stroke:P.line,'stroke-width':'1.5',opacity:'0.35'}));
   entries.forEach((runs,i)=>{
-    const y=PADY+i*lh+lh/2;
-    const textEl=mk('text',{x:PADX,y,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':fs});
-    appendRunsTspan(textEl,runs,fs);
-    svg.appendChild(textEl);
+    const y=CAP+PADY+i*lh+lh/2;
+    drawRuns(svg,runs,PADX,y,fs);
   });
   return svg;
 }
@@ -747,8 +1296,31 @@ function buildSidebarSVG(w,targetH){
 /* ══ RENDER ════════════════════════════════════════════════════════════════ */
 function replaceSVG(id,svg){const p=el(id).parentNode;svg.id=id;p.replaceChild(svg,el(id));}
 function renderSouth(){const svg=buildSouthSVG();const sc=screenSz();svg.style.width=sc+'px';svg.style.height=sc+'px';replaceSVG('ssvg',svg);}
-function renderNorth(){const svg=buildNorthSVG();const sc=screenSz();svg.style.width=sc+'px';svg.style.height=sc+'px';replaceSVG('nsvg',svg);}
-function renderAll(){renderSouth();renderNorth();buildDegBar();}
+function renderNorth(){
+  let svg;
+  if(state.transit&&state.transit.data){
+    // Transit mode: right chart is South Indian transit (center shows date or "Tr")
+    const lbl=state.transit.date||'Tr';
+    svg=buildSouthSVG(state.transit.data, lbl);
+  }else{
+    svg=buildNorthSVG();
+  }
+  const sc=screenSz();svg.style.width=sc+'px';svg.style.height=sc+'px';replaceSVG('nsvg',svg);
+}
+function renderAll(){renderSouth();renderNorth();buildDegBar();updateTransitBadge();}
+function updateTransitBadge(){
+  const badge=el('transit-badge');
+  if(state.transit&&state.transit.data){
+    badge.style.display='flex';
+    el('m-tr-date').value=state.transit.date||'Transit';
+    el('btn-en-png').textContent='T·PNG';
+    el('btn-en-png').title='Export transit (South) chart';
+  }else{
+    badge.style.display='none';
+    el('btn-en-png').textContent='N·PNG';
+    el('btn-en-png').title='Export North Indian chart';
+  }
+}
 
 /* ══ EXPORT ════════════════════════════════════════════════════════════════ */
 function injectFont(svgEl){
@@ -829,7 +1401,8 @@ async function exportPNG(which){
     const sideStr=sideSvg?(()=>{injectFont(sideSvg);return(new XMLSerializer()).serializeToString(sideSvg);})():null;
     const W=PAD*2+CHART+GAP+sideW;
     const rightTotalH=sideHeadH+(sideStr?SIDE_GAP+sideH:0);
-    const H=PAD+Math.max(CHART,rightTotalH)+FOOT_H+PAD;
+    const legend=buildLegendSVG(CHART+GAP+sideW);
+    const H=PAD+Math.max(CHART,rightTotalH)+(legend?legend.h+6:0)+FOOT_H+PAD;
     const name=v('m-name'),dv=v('m-div')||'D1';
 
     let footStr=null;
@@ -843,11 +1416,23 @@ async function exportPNG(which){
       footStr=(new XMLSerializer()).serializeToString(fsvg);
     }
 
-    const chartSvg=which==='south'?buildSouthSVG():buildNorthSVG();
+    let chartSvg, chartLbl;
+    if(which==='south'){
+      chartSvg=buildSouthSVG();
+      chartLbl='South';
+    }else if(state.transit&&state.transit.data){
+      // N/T button in transit mode exports the transit South chart
+      chartSvg=buildSouthSVG(state.transit.data, state.transit.date||'Tr');
+      chartLbl='Transit';
+    }else{
+      chartSvg=buildNorthSVG();
+      chartLbl='North';
+    }
     const chartStr=svgToStr(chartSvg);
     const SC=2;
     const jobs=[svgToPNGBlob(chartStr,CHART*SC),svgToPNGBlob(sideHeadStr,sideW*SC,sideHeadH*SC)];
     if(sideStr)jobs.push(svgToPNGBlob(sideStr,sideW*SC,sideH*SC));
+    if(legend)jobs.push(svgToPNGBlob(legend.str,(CHART+GAP+sideW)*SC,legend.h*SC));
     if(footStr)jobs.push(svgToPNGBlob(footStr,W*SC,FOOT_H*SC));
     const blobs=await Promise.all(jobs);
     const imgs=await Promise.all(blobs.map(b=>new Promise((r,rj)=>{const i=new Image();const u=URL.createObjectURL(b);i.onload=()=>{URL.revokeObjectURL(u);r(i);};i.onerror=()=>{URL.revokeObjectURL(u);rj();};i.src=u;})));
@@ -862,10 +1447,11 @@ async function exportPNG(which){
     ctx.drawImage(imgs[1],rightX,rightY,sideW,sideHeadH);
     let idx=2;
     if(sideStr){ctx.drawImage(imgs[idx],rightX,rightY+sideHeadH+SIDE_GAP,sideW,sideH);idx++;}
+    if(legend){ctx.drawImage(imgs[idx],PAD,PAD+Math.max(CHART,rightTotalH)+6,CHART+GAP+sideW,legend.h);idx++;}
     if(footStr){ctx.drawImage(imgs[idx],0,H-FOOT_H-PAD/2,W,FOOT_H);}
     cv.toBlob(b=>{
       if(!b){showToast('Export failed');return;}
-      const lbl=(which==='south'?'South':'North')+'_'+(name||'Chart')+'_'+dv;
+      const lbl=chartLbl+'_'+(name||'Chart')+'_'+dv;
       dlBlob(b,lbl+'_'+Date.now()+'.png');showToast('PNG exported ✓');
     },'image/png');
   }catch(e){console.error(e);showToast('Export failed');}
@@ -873,14 +1459,17 @@ async function exportPNG(which){
 async function exportDualPNG(){
   showToast('Rendering…');
   try{
-    const CHART=1000;const PAD=44,GAP=44,META_H=88,FOOT_H=state.footer?40:0;
+    const CHART=1000;const PAD=44,GAP=44,FOOT_H=state.footer?40:0;
+    const panLine=state.showPanch?panchangaLine(CHART*2+GAP):'';
+    const META_H=panLine?122:88;
     const P=PAL();
     const tableW=CHART*2+GAP;
     const tableSvg=buildTableSVG(tableW);
     const tableH=tableSvg?parseInt(tableSvg.getAttribute('height')):0;
     const tableStr=tableSvg?(()=>{injectFont(tableSvg);return(new XMLSerializer()).serializeToString(tableSvg);})():null;
+    const legend=buildLegendSVG(tableW);
     const W=tableW+PAD*2;
-    const H=PAD+META_H+CHART+(tableH?tableH+14:0)+FOOT_H+PAD;
+    const H=PAD+META_H+CHART+(tableH?tableH+14:0)+(legend?legend.h+6:0)+FOOT_H+PAD;
     const name=v('m-name'),dv=v('m-div')||'D1',date=v('m-date'),time=v('m-time'),loc=v('m-loc');
 
     // Single-line header (crisp SVG, left-indented): name + birth details on
@@ -889,13 +1478,18 @@ async function exportDualPNG(){
     hsvg.setAttribute('xmlns',NS);hsvg.setAttribute('width',W);hsvg.setAttribute('height',META_H);
     hsvg.setAttribute('viewBox',`0 0 ${W} ${META_H}`);
     hsvg.appendChild(mk('rect',{width:W,height:META_H,fill:'#fff'}));
-    const hy=META_H/2-4;
+    const hy=40;
     const title=name||'Chart';
-    const sub=[date,fmt12h(time),loc].filter(Boolean).join('  ·  ');
+    let sub=[date,fmt12h(time),loc].filter(Boolean).join('  ·  ');
+    // Append transit date to header sub-line when present (same height)
+    if(state.transit&&state.transit.date){
+      sub=(sub?sub+'  ·  ':'')+'Tr '+state.transit.date;
+    }
     const hEl=mk('text',{x:PAD,y:hy,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':'50'});
     hEl.appendChild(mk('tspan',{'font-weight':'800',fill:P.text},title));
     if(sub)hEl.appendChild(mk('tspan',{'font-weight':'400',fill:P.text,'xml:space':'preserve'},'    '+sub));
     hsvg.appendChild(hEl);
+    if(panLine)hsvg.appendChild(mk('text',{x:PAD,y:92,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':'30','font-weight':'400',fill:P.text,'xml:space':'preserve'},panLine));
     injectFont(hsvg);
     const headSvgStr=(new XMLSerializer()).serializeToString(hsvg);
 
@@ -911,10 +1505,18 @@ async function exportDualPNG(){
       footStr=(new XMLSerializer()).serializeToString(fsvg);
     }
 
-    const sSvg=svgToStr(buildSouthSVG());const nSvg=svgToStr(buildNorthSVG());
+    // Left = birth South; right = transit South (when active) or North
+    const sSvg=svgToStr(buildSouthSVG());
+    let nSvg;
+    if(state.transit&&state.transit.data){
+      nSvg=svgToStr(buildSouthSVG(state.transit.data, state.transit.date||'Tr'));
+    }else{
+      nSvg=svgToStr(buildNorthSVG());
+    }
     const SC=2;
     const jobs=[svgToPNGBlob(sSvg,CHART*SC),svgToPNGBlob(nSvg,CHART*SC),svgToPNGBlob(headSvgStr,W*SC,META_H*SC)];
     if(tableStr)jobs.push(svgToPNGBlob(tableStr,tableW*SC,tableH*SC));
+    if(legend)jobs.push(svgToPNGBlob(legend.str,tableW*SC,legend.h*SC));
     if(footStr)jobs.push(svgToPNGBlob(footStr,W*SC,FOOT_H*SC));
     const blobs=await Promise.all(jobs);
     const imgs=await Promise.all(blobs.map(b=>new Promise((r,rj)=>{const i=new Image();const u=URL.createObjectURL(b);i.onload=()=>{URL.revokeObjectURL(u);r(i);};i.onerror=()=>{URL.revokeObjectURL(u);rj();};i.src=u;})));
@@ -923,13 +1525,14 @@ async function exportDualPNG(){
     // Header SVG
     ctx.drawImage(imgs[2],0,PAD,W,META_H);
     const chartY=PAD+META_H;
-    // Place charts — respect swap toggle (South left by default)
+    // Place charts — respect swap toggle (South left by default; in transit mode = Birth ⇄ Transit)
     const leftImg =state.swap?imgs[1]:imgs[0];
     const rightImg=state.swap?imgs[0]:imgs[1];
     ctx.drawImage(leftImg,PAD,chartY,CHART,CHART);
     ctx.drawImage(rightImg,PAD+CHART+GAP,chartY,CHART,CHART);
     let idx=3;
     if(tableStr){ctx.drawImage(imgs[idx],PAD,chartY+CHART+14,tableW,tableH);idx++;}
+    if(legend){ctx.drawImage(imgs[idx],PAD,chartY+CHART+14+tableH+6,tableW,legend.h);idx++;}
     if(footStr){ctx.drawImage(imgs[idx],0,H-FOOT_H-PAD/2,W,FOOT_H);}
     cv.toBlob(b=>{if(!b){showToast('Export failed');return;}dlBlob(b,`${name||'Chart'}_${dv}_${Date.now()}.png`);showToast('Dual PNG exported ✓');},'image/png');
   }catch(e){console.error(e);showToast('Export failed');}
@@ -946,6 +1549,50 @@ el('tog-deg').addEventListener('click',()=>{state.degInChart=!state.degInChart;e
 el('tog-foot').addEventListener('click',()=>{state.footer=!state.footer;el('tog-foot').classList.toggle('on',state.footer);});
 el('tog-naklord').classList.toggle('on',state.nakLord);
 el('tog-naklord').addEventListener('click',()=>{state.nakLord=!state.nakLord;el('tog-naklord').classList.toggle('on',state.nakLord);renderAll();});
+el('tog-extras').classList.toggle('on',state.showExtras);
+el('tog-extras').addEventListener('click',()=>{state.showExtras=!state.showExtras;syncSettingsUI();renderAll();});
+el('tog-panch').classList.toggle('on',state.showPanch);
+el('tog-panch').addEventListener('click',()=>{state.showPanch=!state.showPanch;el('tog-panch').classList.toggle('on',state.showPanch);});
+function syncSettingsUI(){
+  [['tog-karakas','showKarakas'],['tog-extras','showExtras'],['tog-panch','showPanch'],['tog-kala','kala'],['tog-bhad','showBhad'],['tog-dagdha','showDagdha']].forEach(([id,k])=>el(id).classList.toggle('on',!!state[k]));
+  el('tog-demo').classList.toggle('on',!!_demoSnap);
+  el('sel-gk').value=state.gkMethod;el('sel-aru').value=state.aruMode;el('sel-arulord').value=state.aruLord;
+}
+el('tog-kala').addEventListener('click',()=>{state.kala=!state.kala;syncSettingsUI();renderAll();});
+[['tog-bhad','showBhad'],['tog-dagdha','showDagdha']].forEach(([id,k])=>{el(id).classList.toggle('on',state[k]);el(id).addEventListener('click',()=>{state[k]=!state[k];syncSettingsUI();renderAll();});});
+el('sel-gk').addEventListener('change',e=>{state.gkMethod=e.target.value;refreshExtras();renderAll();});
+el('sel-aru').addEventListener('change',e=>{state.aruMode=e.target.value;renderAll();});
+el('sel-arulord').addEventListener('change',e=>{state.aruLord=e.target.value;renderAll();});
+/* DEMO MODE — default off. Swaps in a synthetic chart that makes every
+   conditional label qualify (R, V, C, GY, MB, karakas, Gulika, Arudhas, R#,
+   full Panchanga) with 3–5 bodies crowded into several signs. Nothing real is
+   lost: turning it off (or importing a real chart) restores/keeps your data. */
+const DEMO_DATA={
+  lagna:{sign:'Aries',deg:1.7},   sun:{sign:'Aries',deg:20.2},   mercury:{sign:'Aries',deg:21.4,retro:true},
+  rahu:{sign:'Gemini',deg:15.0},  ketu:{sign:'Sagittarius',deg:15.0},
+  mars:{sign:'Libra',deg:3.6},    saturn:{sign:'Libra',deg:3.0,retro:true},
+  venus:{sign:'Scorpio',deg:28.0}, moon:{sign:'Taurus',deg:14.3}, jupiter:{sign:'Capricorn',deg:2.8,retro:true},
+};  /* qualifies: R V Ex De MT PV SX(Me⇄Ve) C GY+ GY− MB GD(Lagna+Venus) PB PN N64 D22(Ketu) DG(Me, 1st) B(Sa) DR(Aries/Leo, tithi 6) */
+const DEMO_PANCH={vara:'Thu',tithi:'Sukla Shashthi',yoga:'Dhruva',karana:'Kaulava',samv:'Dundubhi',masa:'Jyeshtha',rise:'5:32 AM',set:'6:25 PM',ayan:'23°35′44″'};
+const _DEMO_IDS=['m-name','m-date','m-time','m-loc'];
+function setDemo(on,keepData){
+  if(on&&!_demoSnap){
+    _demoSnap={data:JSON.parse(JSON.stringify(state.data)),pts:state.pts,calc:state.calc,panch:state.panch,raw:state.rawJhora,
+      flags:{showKarakas:state.showKarakas,showExtras:state.showExtras,showPanch:state.showPanch,aruMode:state.aruMode,kala:state.kala},
+      meta:_DEMO_IDS.map(id=>el(id).value)};
+    PDEFS.forEach(pd=>state.data[pd.key]=DEMO_DATA[pd.key]?JSON.parse(JSON.stringify(DEMO_DATA[pd.key])):null);
+    state.extras={gulika:{sign:'Taurus',deg:9.5}};state.panch={...DEMO_PANCH};state.rawJhora='';
+    Object.assign(state,{showKarakas:true,showExtras:true,showPanch:true,aruMode:'all',kala:true});
+    ['Demo Chart','15 Aug 1990','10:30 AM','Test City, India'].forEach((v2,i)=>el(_DEMO_IDS[i]).value=v2);
+  }else if(!on&&_demoSnap){
+    const z=_demoSnap;_demoSnap=null;Object.assign(state,z.flags);
+    if(!keepData){PDEFS.forEach(pd=>state.data[pd.key]=z.data[pd.key]||null);state.pts=z.pts;state.calc=z.calc;state.panch=z.panch;state.rawJhora=z.raw;
+      _DEMO_IDS.forEach((id,i)=>el(id).value=z.meta[i]);}
+    refreshExtras();
+  }
+  syncSettingsUI();state.selectedPlanet=null;buildSidebar();renderAll();
+}
+el('tog-demo').addEventListener('click',()=>setDemo(!_demoSnap));
 el('tog-karakas').classList.toggle('on',state.showKarakas);
 el('tog-karakas').addEventListener('click',()=>{state.showKarakas=!state.showKarakas;el('tog-karakas').classList.toggle('on',state.showKarakas);renderAll();});
 const openSettings=()=>{el('settingsModal').style.display='flex';};
@@ -964,13 +1611,42 @@ const closeM=()=>{el('modal').style.display='none';};
 const showErr=msg=>{el('jerr').textContent=msg;el('jerr').style.display='block';el('jtin').classList.add('err');};
 const hideErr=()=>{el('jerr').style.display='none';el('jtin').classList.remove('err');};
 el('btn-jhora').addEventListener('click',openM);
-el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';buildSidebar();renderAll();});
+el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;buildSidebar();renderAll();});
 el('mcls').addEventListener('click',closeM);el('mcan').addEventListener('click',closeM);
+
+/* ── Transit modal ─────────────────────────────────────────────────────── */
+const openT=()=>{el('transitModal').style.display='flex';el('ttin').value='';hideTErr();};
+const closeT=()=>{el('transitModal').style.display='none';};
+const showTErr=msg=>{el('terr').textContent=msg;el('terr').style.display='block';el('ttin').classList.add('err');};
+const hideTErr=()=>{el('terr').style.display='none';el('ttin').classList.remove('err');};
+el('btn-transit').addEventListener('click',openT);
+el('tcls').addEventListener('click',closeT);el('tcan').addEventListener('click',closeT);
+el('transitModal').addEventListener('click',e=>{if(e.target===el('transitModal'))closeT();});
+el('btn-clear-transit').addEventListener('click',()=>{state.transit=null;renderAll();showToast('Transit cleared');});
+el('tparse').addEventListener('click',()=>{
+  const txt=el('ttin').value;
+  const res=parseJhora(txt);
+  if(!Object.keys(res).length){showTErr('No planet data found. Paste JHora Basic Data section.');return;}
+  const meta=parseJhoraMeta(txt);
+  state.transit={data:res, date:meta.date||'', raw:txt};
+  closeT();renderAll();
+  showToast(meta.date?'Transit loaded · '+meta.date:'Transit loaded (add Date: line for auto date)');
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();closeSettings();closeT();}});
+/* A clean, realistic sample — a full birth chart with dense multi-planet signs
+   (Taurus holds five, Libra three) so the degree-ordering and the two-column
+   single-chart export both show off well. Includes the JHora header block so
+   the birth details populate the right column. */
+const SAMPLE_JHORA="Body                    Longitude        Nakshatra Pada Rasi Navamsa\n\nLagna                   27 Cp 53' 24.75\" Dhan      2    Cp   Vi\nSun - MK                12 Ta 31' 48.14\" Rohi      1    Ta   Ar\nMoon - BK               14 Cn 57' 23.83\" Push      4    Cn   Sc\nMars - PK                8 Vi 18' 16.19\" UPha      4    Vi   Pi\nMercury (R) - AmK       20 Ta 00' 35.12\" Rohi      4    Ta   Cn\nJupiter (R) - GK         8 Li 14' 58.28\" Swat      1    Li   Sg\nVenus - DK               2 Ar 48' 34.77\" Aswi      1    Ar   Ar\nSaturn (R) - AK         22 Vi 17' 26.14\" Hast      4    Vi   Cn\nRahu                    20 Ge 18' 33.90\" Puna      1    Ge   Ar\nKetu                    20 Sg 18' 33.90\" PSha      3    Sg   Li\nMaandi                  13 Pi 22' 50.81\" UBha      4    Pi   Sc\nGulika                   0 Pi 19' 15.98\" PBha      4    Pi   Cn\nBhava Lagna             13 Aq 10' 21.24\" Sata      2    Aq   Cp\nHora Lagna              13 Sc 48' 54.34\" Anu       4    Sc   Sc\nGhati Lagna             15 Aq 44' 33.64\" Sata      3    Aq   Aq\nVighati Lagna           25 Ta 22' 50.14\" Mrig      1    Ta   Le\nDhooma                  25 Vi 51' 48.14\" Chit      1    Vi   Le\nVyatipata                4 Li 08' 11.86\" Chit      4    Li   Sc\nParivesha                4 Ar 08' 11.86\" Aswi      2    Ar   Ta\nIndra Chapa             25 Pi 51' 48.14\" Reva      3    Pi   Aq\nUpaketu                 12 Ar 31' 48.14\" Aswi      4    Ar   Cn\nKaala                    2 Ta 02' 22.19\" Krit      2    Ta   Cp\nMrityu                  10 Sg 39' 03.84\" Mool      4    Sg   Cn\nArtha Prahara            0 Cp 45' 35.47\" USha      2    Cp   Cp\nYama Ghantaka           22 Cp 53' 01.67\" Srav      4    Cp   Cn\nPrana Sphuta            19 Ar 46' 19.73\" Bhar      2    Ar   Vi\nDeha Sphuta             29 Ge 58' 26.60\" Puna      3    Ge   Ge\nMrityu Sphuta           14 Li 46' 40.01\" Swat      3    Li   Aq\nSookshma TriSphuta       4 Aq 31' 26.34\" Dhan      4    Aq   Sc\nTithi Sphuta             2 Ge 25' 35.69\" Mrig      3    Ge   Li\nYoga Sphuta (Sun-Moon)  27 Le 29' 11.96\" UPha      1    Le   Sg\nRahu Tithi Sphuta        7 Ta 46' 45.76\" Krit      4    Ta   Pi\nKshetra Sphuta           1 Cn 30' 38.30\" Puna      4    Cn   Cn\nBeeja Sphuta            23 Sc 35' 21.19\" Jye       3    Sc   Aq\nTriSphuta               13 Ar 10' 04.56\" Aswi      4    Ar   Cn\nChatusSphuta            25 Ta 41' 52.70\" Mrig      1    Ta   Le\nPanchaSphuta            16 Le 00' 26.60\" PPha      1    Le   Le\n\nC:\\Users\\reach\\Documents\\Jhora\\Sandeep\n\nNatal Chart\n\nDate:          May 27, 1982\nTime:          11:35:00 pm\nTime Zone:     5:30:00 (East of GMT)\nPlace:         82 E 01' 00\", 16 N 35' 00\"\n               Amalapuram, India\nAltitude:      0.00 meters\n\nLunar Yr-Mo:   Dundubhi - Jyeshtha\nTithi:         Sukla Shashthi (Ve) (79.78% left)\nVedic Weekday: Thursday (Ju)\nNakshatra:     Pushyami (Sa) (12.83% left)\nYoga:          Dhruva (Ke) (93.85% left)\nKarana:        Kaulava (Ma) (59.56% left)\nHora Lord:     Mercury (5 min sign: Ge)\nMahakala Hora: Venus (5 min sign: Sc)\nKaala Lord:    Mars (Mahakala: Mars)\n\nSunrise:       5:32:26 am\nSunset:        6:25:40 pm\nJanma Ghatis:  45.1071\n\nAyanamsa:      23-35-44.69\nSidereal Time: 15:52:56\n";
+el('bsample').addEventListener('click',()=>{el('jtin').value=SAMPLE_JHORA;hideErr();el('bparse').click();});
 el('bparse').addEventListener('click',()=>{
   const txt=el('jtin').value;
   const res=parseJhora(txt);
   if(!Object.keys(res).length){showErr('No planet data found. Paste JHora Basic Data section.');return;}
   Object.assign(state.data,res);
+  // A new paste is a new chart: special points + panchanga are replaced (never carried over from the previous chart)
+  if(_demoSnap)setDemo(false,true);   // a real import ends demo mode (keeps the imported chart)
+  state.pts=parseJhoraGulikaRows(txt);state.calc=parseJhoraCalc(txt);state.panch=parseJhoraPanchanga(txt);refreshExtras();
   // Auto-fill metabar from the JHora header block. A new paste means a new
   // chart, so parsed values overwrite the previous chart's details (any field
   // the header doesn't provide is left as-is, so manual edits there survive).
@@ -1017,7 +1693,9 @@ el('btn-copy-jhora').addEventListener('click',()=>{
 el('btn-en-png').addEventListener('click',()=>exportPNG('north'));
 el('btn-dual-png').addEventListener('click',exportDualPNG);
 el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeM();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();closeSettings();}});
+/* ══ STARTUP — load the sample chart (remove this line for a blank start) ═ */
+el('jtin').value=SAMPLE_JHORA;el('bparse').click();el('jtin').value='';
+
 buildPalette();buildSidebar();renderAll();
 </script>
 </body>
