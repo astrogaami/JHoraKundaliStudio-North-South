@@ -111,7 +111,7 @@ svg [data-tip],.degflow [data-tip],.ic{cursor:help;}
     <div class="ha">
       <button class="btn btn-ghost" id="btn-clear">Clear</button>
       <button class="btn btn-ghost" id="btn-settings" title="Settings">⚙ Settings</button>
-      <button class="btn btn-amber" id="btn-jhora" style="padding:6px 30px">⚡ JHora</button>
+      <button class="btn btn-amber" id="btn-jhora" style="padding:6px 52px">⚡ JHora</button>
       <button class="btn btn-ghost" id="btn-transit" title="Import transit chart (South Indian)">⚡ Transit</button>
       <button class="btn btn-ghost" id="btn-copy-jhora" title="Copy the imported JHora data to clipboard">⧉ Copy</button>
       <button class="btn btn-green" id="btn-dual-png">↓ Dual PNG</button>
@@ -1611,7 +1611,7 @@ const closeM=()=>{el('modal').style.display='none';};
 const showErr=msg=>{el('jerr').textContent=msg;el('jerr').style.display='block';el('jtin').classList.add('err');};
 const hideErr=()=>{el('jerr').style.display='none';el('jtin').classList.remove('err');};
 el('btn-jhora').addEventListener('click',openM);
-el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;buildSidebar();renderAll();});
+el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;state.extras={};state.pts={};state.calc=null;state.panch={};if(_demoSnap){_demoSnap=null;syncSettingsUI();}buildSidebar();renderAll();});
 el('mcls').addEventListener('click',closeM);el('mcan').addEventListener('click',closeM);
 
 /* ── Transit modal ─────────────────────────────────────────────────────── */
