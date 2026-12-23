@@ -5,7 +5,7 @@
 
 ## 🚀 Try it now
 
-[teach.astrogaami.com]
+[http://teach.astrogaami.com]
 
 ## ✨ Features
 
