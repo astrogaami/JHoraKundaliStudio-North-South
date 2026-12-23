@@ -5,7 +5,7 @@
 
 ## 🚀 Try it now
 
-[Live Demo: https://lavender-natty-70.tiiny.site/]
+[teach.astrogaami.com]
 
 ## ✨ Features
 
