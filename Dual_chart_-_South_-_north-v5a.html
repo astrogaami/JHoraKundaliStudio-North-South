@@ -87,6 +87,18 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
 .mta.err{border-color:#EF4444;}.merr{color:#EF4444;font-size:10px;margin-top:4px;display:none;}
 .mfoot{padding:9px 16px 15px;display:flex;justify-content:flex-end;gap:6px;}
 .mcancel{background:var(--bg);border:1.5px solid var(--border);color:#6B7280;font-size:11px;font-weight:600;padding:5px 13px;border-radius:6px;cursor:pointer;font-family:var(--font);}
+#modal .mbox{max-height:94vh;overflow-y:auto;}
+.mtabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--border);}
+.mtab{font-family:var(--font);font-size:11px;font-weight:700;padding:6px 12px;border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;background:none;color:#6B7280;cursor:pointer;}
+.mtab.on{background:#16152A;color:#fff;}
+.bl{display:block;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#6B7280;margin:8px 0 3px;}
+#pane-form>.bl:first-child{margin-top:0;}
+.bi{width:100%;border:1px solid var(--border);border-radius:5px;padding:5px 8px;font-size:12px;font-family:var(--font);color:var(--text);background:#fff;outline:none;}
+.bi:focus{border-color:#5046E4;}
+.bgrid{display:grid;gap:6px;align-items:end;}
+.bpick{display:block;width:100%;text-align:left;margin-top:3px;padding:4px 8px;font-family:var(--font);font-size:11px;background:#FAFAFA;border:1px solid var(--border);border-radius:5px;cursor:pointer;}
+.bpick:hover{background:#EEF0FB;}.bpick span{color:#6B7280;}
+.bnote{font-size:10px;color:#6B7280;margin-top:4px;}
 .toast{position:fixed;bottom:16px;right:16px;background:#16152A;color:#fff;padding:7px 13px;border-radius:7px;font-size:11px;font-weight:600;z-index:999;opacity:0;transition:opacity .25s;pointer-events:none;}
 .toast.show{opacity:1;}
 @keyframes up{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
@@ -111,9 +123,9 @@ svg [data-tip],.degflow [data-tip],.ic{cursor:help;}
     <div class="ha">
       <button class="btn btn-ghost" id="btn-clear">Clear</button>
       <button class="btn btn-ghost" id="btn-settings" title="Settings">⚙ Settings</button>
-      <button class="btn btn-amber" id="btn-jhora" style="padding:6px 52px">⚡ JHora</button>
+      <button class="btn btn-amber" id="btn-jhora" style="padding:6px 44px" title="Enter birth details, or paste from JHora">⚡ Birth data</button>
       <button class="btn btn-ghost" id="btn-transit" title="Import transit chart (South Indian)">⚡ Transit</button>
-      <button class="btn btn-ghost" id="btn-copy-jhora" title="Copy the imported JHora data to clipboard">⧉ Copy</button>
+      <button class="btn btn-ghost" id="btn-copy-jhora" title="Copy the chart data (computed or pasted) to clipboard">⧉ Copy</button>
       <button class="btn btn-green" id="btn-dual-png">↓ Dual PNG</button>
       <button class="btn btn-dark" id="btn-es-png">S·PNG</button>
       <button class="btn btn-dark" id="btn-en-png">N·PNG</button>
@@ -165,17 +177,45 @@ svg [data-tip],.degflow [data-tip],.ic{cursor:help;}
   <div class="moverlay" id="modal" style="display:none">
     <div class="mbox">
       <div class="mhead">
-        <div><div class="mt">Import from Jagannatha Hora</div><div class="ms">Paste Basic Data section</div></div>
+        <div><div class="mt">Birth data</div><div class="ms">Enter birth details, or paste from Jagannatha Hora</div></div>
         <button class="mcls" id="mcls">✕</button>
       </div>
-      <div class="mbody">
+      <div class="mtabs">
+        <button type="button" class="mtab on" id="tab-form">Birth details</button>
+        <button type="button" class="mtab" id="tab-paste">JHora paste</button>
+      </div>
+      <div class="mbody" id="pane-form">
+        <label class="bl" for="bPerson">Name (optional)</label><input class="bi" id="bPerson" type="text" placeholder="Native name">
+        <div class="bgrid" style="grid-template-columns:1fr 1fr auto">
+          <div><label class="bl" for="bDate">Date of birth</label><input class="bi" id="bDate" type="date"></div>
+          <div><label class="bl" for="bTime">Time of birth</label><input class="bi" id="bTime" type="text" placeholder="11:35 pm or 23:35"></div>
+          <button type="button" class="mcancel" id="bNowBtn" title="Fill in the current date and time at the place">Now</button>
+        </div>
+        <label class="bl" for="bName">Place of birth</label>
+        <div class="bgrid" style="grid-template-columns:1fr auto auto;margin-top:0">
+          <input class="bi" id="bName" type="text" placeholder="Type a town or city, then Search">
+          <button type="button" class="mcancel" id="bSearch">Search</button>
+          <button type="button" class="mcancel" id="bMyLoc" title="Use this device's position">My location</button>
+        </div>
+        <div id="bRes"></div>
+        <div class="bgrid" style="grid-template-columns:1fr 1fr 1fr">
+          <div><label class="bl" for="bLat">Latitude (+N / −S)</label><input class="bi" id="bLat" type="text"></div>
+          <div><label class="bl" for="bLon">Longitude (+E / −W)</label><input class="bi" id="bLon" type="text"></div>
+          <div><label class="bl" for="bTz">Zone (blank = auto)</label><input class="bi" id="bTz" type="text" placeholder="auto"></div>
+        </div>
+        <label class="bl" for="bJh">…or coordinates as JHora writes them</label><input class="bi" id="bJh" type="text" placeholder="82E01 16N35">
+        <div class="bnote" id="bInfo"></div>
+        <div class="merr" id="bErr" style="display:block"></div>
+      </div>
+      <div class="mbody" id="pane-paste" style="display:none">
         <textarea class="mta" id="jtin" placeholder="Lagna   1 Cn 27' 26&quot;&#10;Sun     4 Sc  8' 19&quot;&#10;Moon    4 Cp 42' 16&quot;&#10;Mars    3 Le 23'&#10;..."></textarea>
         <div class="merr" id="jerr"></div>
       </div>
       <div class="mfoot">
-        <button class="mcancel" id="bsample" style="margin-right:auto" title="Load the sample chart (full JHora paste)">⚄ Load sample</button>
+        <button class="mcancel" id="bsample" style="margin-right:auto;display:none" title="Load the sample chart (full JHora paste)">⚄ Load sample</button>
         <button class="mcancel" id="mcan">Cancel</button>
-        <button class="btn btn-dark" id="bparse">Populate →</button>
+        <button class="btn btn-dark" id="bcompute">Generate chart →</button>
+        <button class="btn btn-dark" id="bparse" style="display:none">Populate →</button>
       </div>
     </div>
   </div>
@@ -568,7 +608,7 @@ function parseJhoraPanchanga(text){
   if(m=text.match(/^[ \t]*Tithi:[ \t]*([A-Za-z][A-Za-z ]*?)[ \t]*(?:\(|\r?$)/m))o.tithi=m[1];
   if(m=text.match(/^[ \t]*Yoga:[ \t]*([A-Za-z][A-Za-z ]*?)[ \t]*(?:\(|\r?$)/m))o.yoga=m[1];
   if(m=text.match(/^[ \t]*Karana:[ \t]*([A-Za-z][A-Za-z ]*?)[ \t]*(?:\(|\r?$)/m))o.karana=m[1];
-  if(m=text.match(/^[ \t]*Lunar Yr-Mo:[ \t]*([A-Za-z]+)[ \t]*-[ \t]*([A-Za-z]+)/m)){o.samv=m[1];o.masa=m[2];}
+  if(m=text.match(/^[ \t]*Lunar Yr-Mo:[ \t]*([A-Za-z]+)[ \t]*-[ \t]*([A-Za-z]+(?: [A-Za-z]+)?)/m)){o.samv=m[1];o.masa=m[2];}
   const tm=(label)=>{const r=text.match(new RegExp('^[ \\t]*'+label+':[ \\t]*(\\d{1,2}:\\d{2})(?::\\d{2})?[ \\t]*([AaPp][Mm])?','m'));
     return r?fmt12h(r[1]+(r[2]?' '+r[2].toUpperCase():'')):null;};
   const rise=tm('Sunrise'),set=tm('Sunset');if(rise)o.rise=rise;if(set)o.set=set;
@@ -1538,6 +1578,267 @@ async function exportDualPNG(){
   }catch(e){console.error(e);showToast('Export failed');}
 }
 
+/* ══ BIRTH DATA — ephemeris + place module, ported from BhogaHora v1c ═══════
+   Date + time + place → a JHora-style text, which goes through the SAME import
+   path as a real paste, so every chart feature works the same way.
+   Added here (not in BhogaHora): sunrise/sunset, sidereal time, Vedic weekday,
+   tithi, yoga, karana, lunar year/month (needed for Gulika, Dagdha, Panchanga). */
+const BirthData=(()=>{
+const TE={};
+(function(){
+const R=Math.PI/180,n360=x=>((x%360)+360)%360,sd=x=>Math.sin(x*R),cd=x=>Math.cos(x*R);
+const jdOf=t=>t/86400000+2440587.5;
+const LATS={};
+function kepler(M,e){let E=M+e*(180/Math.PI)*sd(M)*(1+e*cd(M));for(let k=0;k<8;k++){const dE=(E-e*(180/Math.PI)*sd(E)-M)/(1-e*cd(E));E-=dE;if(Math.abs(dE)<1e-7)break;}return E;}
+const EL={
+  Me:d=>[48.3313+3.24587e-5*d,7.0047+5e-8*d,29.1241+1.01444e-5*d,0.387098,0.205635+5.59e-10*d,168.6562+4.0923344368*d],
+  Ve:d=>[76.6799+2.4659e-5*d,3.3946+2.75e-8*d,54.891+1.38374e-5*d,0.72333,0.006773-1.302e-9*d,48.0052+1.6021302244*d],
+  Ma:d=>[49.5574+2.11081e-5*d,1.8497-1.78e-8*d,286.5016+2.92961e-5*d,1.523688,0.093405+2.516e-9*d,18.6021+0.5240207766*d],
+  Ju:d=>[100.4542+2.76854e-5*d,1.303-1.557e-7*d,273.8777+1.64505e-5*d,5.20256,0.048498+4.469e-9*d,19.895+0.0830853001*d],
+  Sa:d=>[113.6634+2.3898e-5*d,2.4886-1.081e-7*d,339.3939+2.97661e-5*d,9.55475,0.055546-9.499e-9*d,316.967+0.0334442282*d]};
+function sun(d){const w=282.9404+4.70935e-5*d,e=0.016709-1.151e-9*d,M=n360(356.047+0.9856002585*d),E=kepler(M,e);
+  const xv=cd(E)-e,yv=Math.sqrt(1-e*e)*sd(E),v=Math.atan2(yv,xv)/R,r=Math.hypot(xv,yv);return {lon:n360(v+w),r,M,w};}
+function moonGeo(T){
+  const E=1-0.002516*T,E2=E*E;
+  const Lp=218.3164477+481267.88123421*T,D=297.8501921+445267.1114034*T,M=357.5291092+35999.0502909*T,Mp=134.9633964+477198.8675055*T,F=93.272095+483202.0175233*T;
+  const LR=[[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],
+    [2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],
+    [0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],
+    [2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],
+    [2,0,-3,0,3665,14403],[0,1,-2,0,-2689,-7003],[2,0,-1,2,-2602,0],[2,-1,-2,0,2390,10056],[1,0,1,0,-2348,6322],[2,-2,0,0,2236,-9884],[0,1,2,0,-2120,5751],
+    [0,2,0,0,-2069,0],[2,-2,-1,0,2048,-4950],[2,0,1,-2,-1773,4130],[2,0,0,2,-1595,0],[4,-1,-1,0,1215,-3958],[0,0,2,2,-1110,0],[3,0,-1,0,-892,3258],
+    [2,1,1,0,-810,2616],[4,-1,-2,0,759,-1897],[0,2,-1,0,-713,-2117],[2,2,-1,0,-700,2354],[2,1,-2,0,691,0],[2,-1,0,-2,596,0],[4,0,1,0,549,-1423],[0,0,4,0,537,-1117],
+    [4,-1,0,0,520,-1571],[1,0,-2,0,-487,-1739]];
+  const B=[[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],
+    [2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],[2,-1,0,1,2211],[2,-1,-1,-1,2065],
+    [0,1,-1,-1,-1870],[4,0,-1,-1,1828],[0,1,0,1,-1794],[0,0,0,3,-1749],[0,1,-1,1,-1565],[1,0,0,1,-1491],[0,1,1,1,-1475],[0,1,1,-1,-1410],[0,1,0,-1,-1344]];
+  const ef=b=>b===0?1:Math.abs(b)===1?E:E2;
+  let sl=0,sr=0,sb=0;
+  for(const [a,b,c,f,l,r] of LR){const g=a*D+b*M+c*Mp+f*F;sl+=l*ef(b)*sd(g);sr+=r*ef(b)*cd(g);}
+  for(const [a,b,c,f,v] of B)sb+=v*ef(b)*sd(a*D+b*M+c*Mp+f*F);
+  const A1=119.75+131.849*T,A2=53.09+479264.29*T,A3=313.45+481266.484*T;
+  sl+=3958*sd(A1)+1962*sd(Lp-F)+318*sd(A2);
+  sb+=-2235*sd(Lp)+382*sd(A3)+175*sd(A1-F)+175*sd(A1+F)+127*sd(Lp-Mp)-115*sd(Lp+Mp);
+  return {lon:n360(Lp+sl/1e6),lat:sb/1e6,dist:385000.56+sr/1000};}
+function moonVec(T){const g=moonGeo(T),l=g.lon*R,b=g.lat*R;return [g.dist*Math.cos(b)*Math.cos(l),g.dist*Math.cos(b)*Math.sin(l),g.dist*Math.sin(b)];}
+function trueNode(T){const h=1/36525/24,a=moonVec(T-h),b=moonVec(T+h),r=moonVec(T),v=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];
+  const n=[r[1]*v[2]-r[2]*v[1],r[2]*v[0]-r[0]*v[2],r[0]*v[1]-r[1]*v[0]];return n360(Math.atan2(n[0],-n[1])/R);}
+function moon(d){const T=(d-1.5)/36525,g=moonGeo(T);return {lon:g.lon,lat:g.lat,dist:g.dist,node:trueNode(T)};}
+function topoMoon(t,lonG,lat,lat0,dist){
+  const jd=jdOf(t),T=(jd-2451545)/36525,eps=(23.439291-0.0130042*T)*R,l=lonG*R,b=lat0*R,pi=Math.asin(6378.14/dist);
+  const ra=Math.atan2(Math.sin(l)*Math.cos(eps)-Math.tan(b)*Math.sin(eps),Math.cos(l)),dec=Math.asin(Math.sin(b)*Math.cos(eps)+Math.cos(b)*Math.sin(eps)*Math.sin(l));
+  const gmst=(280.46061837+360.98564736629*(jd-2451545))*R,H=gmst+lat.lon*R-ra;
+  const u=Math.atan(0.99664719*Math.tan(lat.lat*R)),rc=Math.cos(u),rs=0.99664719*Math.sin(u);
+  const dra=Math.atan2(-rc*Math.sin(pi)*Math.sin(H),Math.cos(dec)-rc*Math.sin(pi)*Math.cos(H));
+  const ra2=ra+dra,dec2=Math.atan2((Math.sin(dec)-rs*Math.sin(pi))*Math.cos(dra),Math.cos(dec)-rc*Math.sin(pi)*Math.cos(H));
+  return n360(Math.atan2(Math.sin(ra2)*Math.cos(eps)+Math.tan(dec2)*Math.sin(eps),Math.cos(ra2))/R);}
+function planet(k,d,S){
+  const [N,i,w,a,e,M0]=EL[k](d),M=n360(M0),E=kepler(M,e);
+  const xv=a*(cd(E)-e),yv=a*Math.sqrt(1-e*e)*sd(E),v=Math.atan2(yv,xv)/R,r=Math.hypot(xv,yv);
+  const xh=r*(cd(N)*cd(v+w)-sd(N)*sd(v+w)*cd(i)),yh=r*(sd(N)*cd(v+w)+cd(N)*sd(v+w)*cd(i)),zh=r*sd(v+w)*sd(i);
+  let lonh=Math.atan2(yh,xh)/R;const lat=Math.atan2(zh,Math.hypot(xh,yh))/R;
+  const Mj=n360(19.895+0.0830853001*d),Ms=n360(316.967+0.0334442282*d);
+  if(k==='Ju')lonh+=-0.332*sd(2*Mj-5*Ms-67.6)-0.056*sd(2*Mj-2*Ms+21)+0.042*sd(3*Mj-5*Ms+21)-0.036*sd(Mj-2*Ms)+0.022*cd(Mj-Ms)+0.023*sd(2*Mj-3*Ms+52)-0.016*sd(Mj-5*Ms-69);
+  if(k==='Sa')lonh+=0.812*sd(2*Mj-5*Ms-67.6)-0.229*cd(2*Mj-4*Ms-2)+0.119*sd(Mj-2*Ms-3)+0.046*sd(2*Mj-6*Ms-69)+0.014*sd(Mj-3*Ms+32);
+  const xg=r*cd(lat)*cd(lonh)+S.r*cd(S.lon),yg=r*cd(lat)*sd(lonh)+S.r*sd(S.lon);
+  LATS[k]=Math.atan2(zh,Math.hypot(xg,yg))/R;                      // geocentric ecliptic latitude (°)
+  return n360(Math.atan2(yg,xg)/R);}
+function lahiri(jd){const T=(jd-2451545)/36525;return 23.85305556+1.396971278*T+0.000308889*T*T;}
+function tropical(t,mean){const d=jdOf(t)-2451543.5,S=sun(d),Mo=moon(d,S),T=(d-1.5)/36525,nd=mean?n360(125.0445479-1934.1362891*T+0.0020754*T*T):Mo.node,o={Sun:S.lon,Moon:Mo.lon,Rahu:nd,Ketu:n360(nd+180)};
+  [['Mercury','Me'],['Venus','Ve'],['Mars','Ma'],['Jupiter','Ju'],['Saturn','Sa']].forEach(([f,k])=>o[f]=planet(k,d,S));return o;}
+function lagnaTrop(t,lat,lon){const jd=jdOf(t),T=(jd-2451545)/36525;
+  const gmst=n360(280.46061837+360.98564736629*(jd-2451545)+0.000387933*T*T),ramc=n360(gmst+lon),eps=23.439291-0.0130042*T;
+  const y=cd(ramc),x=-(sd(ramc)*cd(eps)+Math.tan(lat*R)*sd(eps));return n360(Math.atan2(y,x)/R);}
+TE.computed=function(t,lat,lon,opt){
+  opt=opt||{};const jd=jdOf(t),ay=lahiri(jd)+(opt.ayanOff||0),a=tropical(t,opt.meanNode),lat5=Object.assign({},LATS),b=tropical(t+86400000,opt.meanNode),out={};
+  const geo=typeof lat==='number'&&typeof lon==='number';
+  if(geo&&opt.topo!==false){const T=(jd-2451545)/36525,g=moonGeo(T);a.Moon=topoMoon(t,g.lon,{lat,lon},g.lat,g.dist);}
+  for(const k in a){const v=n360(a[k]-ay),dv=((b[k]-a[k]+540)%360)-180;out[k]={absDeg:v,rashiIndex:Math.floor(v/30),retro:(k==='Rahu'||k==='Ketu')?false:dv<0};}
+  if(geo){const L=n360(lagnaTrop(t,lat,lon)-ay);out.Lagna={absDeg:L,rashiIndex:Math.floor(L/30),retro:false};}
+  out._ayan=ay;out._lat=lat5;return out;};
+TE.lahiri=lahiri;TE.jdOf=jdOf;
+})();
+const GEO_CITIES=[['Kuala Lumpur','Malaysia',3.139,101.6869,'Asia/Kuala_Lumpur'],['Penang (George Town)','Malaysia',5.4141,100.3288,'Asia/Kuala_Lumpur'],['Johor Bahru','Malaysia',1.4927,103.7414,'Asia/Kuala_Lumpur'],['Singapore','Singapore',1.3521,103.8198,'Asia/Singapore'],
+ ['New York','USA',40.7128,-74.006,'America/New_York'],['Edison, NJ','USA',40.5187,-74.4121,'America/New_York'],['Atlanta','USA',33.749,-84.388,'America/New_York'],['Washington DC','USA',38.9072,-77.0369,'America/New_York'],['Boston','USA',42.3601,-71.0589,'America/New_York'],
+ ['Chicago','USA',41.8781,-87.6298,'America/Chicago'],['Dallas','USA',32.7767,-96.797,'America/Chicago'],['Houston','USA',29.7604,-95.3698,'America/Chicago'],['Denver','USA',39.7392,-104.9903,'America/Denver'],['Phoenix','USA',33.4484,-112.074,'America/Phoenix'],
+ ['Los Angeles','USA',34.0522,-118.2437,'America/Los_Angeles'],['San Francisco','USA',37.7749,-122.4194,'America/Los_Angeles'],['San Jose','USA',37.3382,-121.8863,'America/Los_Angeles'],['Seattle','USA',47.6062,-122.3321,'America/Los_Angeles'],
+ ['Toronto','Canada',43.6532,-79.3832,'America/Toronto'],['Vancouver','Canada',49.2827,-123.1207,'America/Vancouver'],['London','UK',51.5074,-0.1278,'Europe/London'],['Dubai','UAE',25.2048,55.2708,'Asia/Dubai'],['Sydney','Australia',-33.8688,151.2093,'Australia/Sydney'],
+ ['Hyderabad','India',17.385,78.4867,'Asia/Kolkata'],['Chennai','India',13.0827,80.2707,'Asia/Kolkata'],['Mumbai','India',19.076,72.8777,'Asia/Kolkata'],['Delhi','India',28.6139,77.209,'Asia/Kolkata'],['Bengaluru','India',12.9716,77.5946,'Asia/Kolkata'],['Amalapuram','India',16.5833,82.0167,'Asia/Kolkata']];
+function ianaOff(zone,ms){try{const f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).formatToParts(new Date(ms)),g={};f.forEach(x=>g[x.type]=+x.value);
+  return (Date.UTC(g.year,g.month-1,g.day,g.hour%24,g.minute,g.second)-Math.floor(ms/1000)*1000)/3600000;}catch(e){return null;}}
+function offLocal(zone,y,mo,d,h,mi,s){const g=Date.UTC(y,mo-1,d,h,mi,s),o1=ianaOff(zone,g);if(o1==null)return null;const o2=ianaOff(zone,g-o1*3600000);return o2==null?o1:o2;}
+function browserZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}}
+function parseCoord(t,pos,neg){t=String(t||'').trim().toUpperCase();if(!t)return NaN;const L=(t.match(new RegExp('['+pos+neg+']'))||[])[0],n=t.replace(/[^\d.\-+ ]/g,' ').trim().split(/\s+/).filter(Boolean).map(Number);
+  if(!n.length||n.some(isNaN))return NaN;const x=Math.abs(n[0])+(n[1]||0)/60+(n[2]||0)/3600;return (n[0]<0||/^-/.test(t)||L===neg)?-x:x;}
+function parseTzTxt(t){t=String(t||'').trim().toUpperCase();if(!t||t==='AUTO')return null;const u=t.replace(/UTC|GMT/g,'').trim(),m=u.match(/(\d+)(?:(:)(\d+)|\.(\d+))?/);if(!m)return NaN;
+  const x=(+m[1])+(m[2]?(+m[3])/60:(m[4]?+('0.'+m[4]):0));return (/-/.test(u)||/W/.test(u))?-x:x;}
+function parseClock(t){const s=String(t||'').trim(),m=s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?\s*([AaPp])\.?\s*[Mm]?\.?$/)||s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?()$/);if(!m)return null;
+  let h=+m[1];const mi=+m[2],sc=+(m[3]||0),ap=(m[4]||'').toLowerCase();if(mi>59||sc>59)return null;if(ap){if(h<1||h>12)return null;h=h%12+(ap==='p'?12:0);}else if(h>23)return null;return [h,mi,sc];}
+async function geoFind(q){let res=null,note='';
+  try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),6000);const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name='+encodeURIComponent(q),{signal:c.signal});clearTimeout(tm);
+    const j=await r.json();res=(j.results||[]).map(x=>({n:x.name,c:[x.admin1,x.country].filter(Boolean).join(', '),la:+x.latitude.toFixed(4),lo:+x.longitude.toFixed(4),z:x.timezone}));}
+  catch(e){note='Online search not reachable — showing the short built-in list. ';}
+  if(!res||!res.length){const ql=q.toLowerCase();res=GEO_CITIES.filter(c=>(c[0]+' '+c[1]).toLowerCase().includes(ql)).map(c=>({n:c[0],c:c[1],la:c[2],lo:c[3],z:c[4]}));}
+  return {res,note};}
+function parseJHoraPlace(s){s=String(s||'');const g=re=>{const m=s.match(re);return m?{d:+m[1],hem:m[2].toUpperCase(),mi:+(m[3]||0),sc:+(m[4]||0)}:null;};
+  const lo=g(/(\d{1,3})\s*([EeWw])\s*(\d{1,2})?(?:\s*[:'′]\s*(\d{1,2}))?/),la=g(/(\d{1,2})\s*([NnSs])\s*(\d{1,2})?(?:\s*[:'′]\s*(\d{1,2}))?/);
+  if(!lo||!la||lo.d>180||la.d>89||lo.mi>59||la.mi>59)return null;
+  const v=x=>x.d+x.mi/60+x.sc/3600;return{lon:(lo.hem==='W'?-1:1)*v(lo),lat:(la.hem==='S'?-1:1)*v(la)};}
+function fmtJHoraPlace(lat,lon){const f=(x,p,n)=>{const a=Math.abs(x);let d=Math.floor(a+1e-9),m=Math.round((a-d)*60);if(m>=60){m=0;d++;}return d+(x<0?n:p)+String(m).padStart(2,'0');};return f(lon,'E','W')+' '+f(lat,'N','S');}
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const nrm=x=>((x%360)+360)%360;
+const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const R=Math.PI/180,DAY=86400000;
+const SGN=['Ar','Ta','Ge','Cn','Le','Vi','Li','Sc','Sg','Cp','Aq','Pi'];
+
+/* Sunrise / sunset as JHora prints them: centre of the Sun's disc on the true horizon (no refraction). */
+function sunAlt(t,lat,lon){
+  const o=TE.computed(t,lat,lon,{topo:false}),jd=TE.jdOf(t),T=(jd-2451545)/36525;
+  const eps=(23.439291-0.0130042*T)*R,l=(o.Sun.absDeg+o._ayan)*R;
+  const ra=Math.atan2(Math.sin(l)*Math.cos(eps),Math.cos(l)),dec=Math.asin(Math.sin(eps)*Math.sin(l));
+  const H=(280.46061837+360.98564736629*(jd-2451545)+lon)*R-ra;
+  return Math.asin(Math.sin(lat*R)*Math.sin(dec)+Math.cos(lat*R)*Math.cos(dec)*Math.cos(H));
+}
+function riseSet(dayStart,lat,lon){
+  const out={},STEP=DAY/96;let a=dayStart,up=sunAlt(a,lat,lon)>0;
+  for(let i=1;i<=96;i++){
+    const b=dayStart+i*STEP,u=sunAlt(b,lat,lon)>0;
+    if(u!==up){let lo=a,hi=b;for(let k=0;k<20;k++){const m=(lo+hi)/2;(sunAlt(m,lat,lon)>0)===up?lo=m:hi=m;}
+      const key=u?'rise':'set';if(out[key]==null)out[key]=hi;}
+    a=b;up=u;
+  }
+  return out;
+}
+const TITHI=['Pratipat','Dwitiya','Tritiya','Chaturthi','Panchami','Shashthi','Saptami','Ashtami','Navami','Dasami','Ekadasi','Dwadasi','Trayodasi','Chaturdasi'];
+const YOGA=['Vishkambha','Preeti','Ayushman','Saubhagya','Sobhana','Atiganda','Sukarma','Dhriti','Soola','Ganda','Vriddhi','Dhruva','Vyaghata','Harshana','Vajra','Siddhi','Vyatipata','Variyan','Parigha','Siva','Siddha','Sadhya','Subha','Sukla','Brahma','Indra','Vaidhriti'];
+const KARANA=['Bava','Balava','Kaulava','Taitila','Garija','Vanija','Vishti'];
+const MASA=['Chaitra','Vaisakha','Jyeshtha','Ashadha','Sravana','Bhadrapada','Aswayuja','Kartika','Margasira','Pushya','Magha','Phalguna'];
+const SAMVATSARA='Prabhava,Vibhava,Sukla,Pramoda,Prajapati,Angirasa,Srimukha,Bhava,Yuva,Dhata,Eeswara,Bahudhanya,Pramadi,Vikrama,Vrisha,Chitrabhanu,Swabhanu,Tarana,Parthiva,Vyaya,Sarvajit,Sarvadhari,Virodhi,Vikriti,Khara,Nandana,Vijaya,Jaya,Manmatha,Durmukhi,Hevilambi,Vilambi,Vikari,Sarvari,Plava,Subhakrit,Sobhakrit,Krodhi,Viswavasu,Parabhava,Plavanga,Keelaka,Saumya,Sadharana,Virodhikrit,Paridhavi,Pramadicha,Ananda,Rakshasa,Nala,Pingala,Kalayukta,Siddharthi,Raudra,Durmati,Dundubhi,Rudhirodgari,Raktakshi,Krodhana,Akshaya'.split(',');
+/* Amanta lunar month: named from the Sun's sidereal sign at the new moon that opened it. */
+function lunarMonth(t,year,month){
+  const geo=x=>TE.computed(x,null,null,{topo:false}),RATE=12.1908;
+  const elong=x=>{const o=geo(x);return nrm(o.Moon.absDeg-o.Sun.absDeg);};
+  const solve=x=>{for(let i=0;i<8;i++)x-=(((elong(x)+540)%360)-180)/RATE*DAY;return x;};
+  const nm0=solve(t-elong(t)/RATE*DAY),nm1=solve(nm0+29.53*DAY);
+  const s0=geo(nm0).Sun.rashiIndex,s1=geo(nm1).Sun.rashiIndex,m=(s0+1)%12;
+  const saka=year-78-((month<=4&&m>=8)?1:0);
+  return{masa:(s0===s1?'Adhika ':'')+MASA[m],samv:SAMVATSARA[(((saka+11)%60)+60)%60]};
+}
+function chartText(r){
+  const utc=Date.UTC(r.y,r.mo-1,r.d,r.h,r.mi,r.sc)-r.tz*3600000;
+  const o=TE.computed(utc,r.lat,r.lon,{meanNode:false,topo:true});
+  const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const fmt=abs=>{let cs=Math.floor(nrm(abs)*360000);const sg=Math.floor(cs/10800000)%12;cs%=10800000;
+    const deg=Math.floor(cs/360000),mi=Math.floor(cs%360000/6000),sc=(cs%6000)/100;
+    return String(deg).padStart(2,' ')+' '+SGN[sg]+' '+pad(mi)+"' "+sc.toFixed(2).padStart(5,'0')+'"';};
+  let body='Body                    Longitude\n\n';
+  ['Lagna','Sun','Moon','Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'].forEach(k=>{body+=(k+(o[k].retro?' (R)':'')).padEnd(24,' ')+fmt(o[k].absDeg)+'\n';});
+  const clock=ms=>{const w=new Date(ms+r.tz*3600000+500),h=w.getUTCHours();return (h%12||12)+':'+pad(w.getUTCMinutes())+':'+pad(w.getUTCSeconds())+' '+(h<12?'am':'pm');};
+  const dms=(v,p,n)=>{const t=Math.round(Math.abs(v)*3600);return Math.floor(t/3600)+' '+(v<0?n:p)+' '+pad(Math.floor(t%3600/60))+"' "+pad(t%60)+'"';};
+  const hms=(sec,sep)=>Math.floor(sec/3600)+sep+pad(Math.floor(sec%3600/60))+sep+pad(sec%60);
+  const tzs=Math.round(Math.abs(r.tz)*3600);
+
+  const dayStart=Date.UTC(r.y,r.mo-1,r.d)-r.tz*3600000,rs=riseSet(dayStart,r.lat,r.lon);
+  let wd=new Date(Date.UTC(r.y,r.mo-1,r.d)).getUTCDay();
+  if(rs.rise!=null&&utc<rs.rise)wd=(wd+6)%7;               // Vedic day runs sunrise to sunrise
+  const sun=o.Sun.absDeg,moon=o.Moon.absDeg,el_=nrm(moon-sun);
+  const tn=Math.floor(el_/12),kn=Math.floor(el_/6);
+  const tithi=tn===14?'Pournimasya':tn===29?'Amavasya':(tn<15?'Sukla ':'Krishna ')+TITHI[tn%15];
+  const karana=kn===0?'Kimstughna':kn>=57?['Sakuni','Chatushpada','Naga'][kn-57]:KARANA[(kn-1)%7];
+  const lm=lunarMonth(utc,r.y,r.mo);
+  const jd=TE.jdOf(utc),T=(jd-2451545)/36525;
+  const lst=nrm(280.46061837+360.98564736629*(jd-2451545)+0.000387933*T*T+r.lon)/15;
+  const ay=Math.round(o._ayan*360000);
+
+  return body
+    +'\nNatal Chart (computed)\n\n'
+    +'Date:          '+MON[r.mo-1]+' '+r.d+', '+r.y+'\n'
+    +'Time:          '+((r.h%12)||12)+':'+pad(r.mi)+':'+pad(r.sc)+' '+(r.h<12?'am':'pm')+'\n'
+    +'Time Zone:     '+hms(tzs,':')+' ('+(r.tz>=0?'East':'West')+' of GMT)\n'
+    +'Place:         '+dms(r.lon,'E','W')+', '+dms(r.lat,'N','S')+'\n'
+    +'               '+r.name+'\n\n'
+    +'Lunar Yr-Mo:   '+lm.samv+' - '+lm.masa+'\n'
+    +'Tithi:         '+tithi+'\n'
+    +'Vedic Weekday: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][wd]+'\n'
+    +'Yoga:          '+YOGA[Math.floor(nrm(sun+moon)/(360/27))%27]+'\n'
+    +'Karana:        '+karana+'\n\n'
+    +(rs.rise!=null?'Sunrise:       '+clock(rs.rise)+'\n':'')
+    +(rs.set!=null?'Sunset:        '+clock(rs.set)+'\n':'')
+    +'\nAyanamsa:      '+Math.floor(ay/360000)+'-'+pad(Math.floor(ay%360000/6000))+'-'+((ay%6000)/100).toFixed(2).padStart(5,'0')+'\n'
+    +'Sidereal Time: '+hms(Math.floor(lst*3600),':')+'\n';
+}
+
+/* ── Form ─────────────────────────────────────────────────────────────── */
+const KEY='astrogaami.dual.place';
+let zone='',found=[];
+const err=m=>{$('bErr').textContent=m||'';};
+function fzTxt(h){const t=Math.round(Math.abs(h)*60);return 'UTC'+(h<0?'−':'+')+Math.floor(t/60)+':'+pad(t%60);}
+function info(){
+  const out=$('bInfo'),ds=$('bDate').value,tp=parseClock($('bTime').value),manual=$('bTz').value.trim();
+  out.textContent='';if(!zone||!ds||manual)return;
+  const [y,mo,d]=ds.split('-').map(Number),o=tp?offLocal(zone,y,mo,d,tp[0],tp[1],tp[2]):ianaOff(zone,Date.UTC(y,mo-1,d,12));
+  if(o!=null)out.textContent=zone+' on that date: '+fzTxt(o);
+}
+function setCoords(lat,lon){$('bLat').value=lat;$('bLon').value=lon;$('bJh').value=(lat===''||lon==='')?'':fmtJHoraPlace(+lat,+lon);}
+async function search(){
+  const q=$('bName').value.trim(),box=$('bRes');if(q.length<2){err('Type at least two letters of the place.');return;}
+  err('');box.innerHTML='<div class="bnote">Searching…</div>';
+  const {res,note}=await geoFind(q.split(',')[0].trim());found=res;
+  box.innerHTML=(note?'<div class="bnote">'+escH(note)+'</div>':'')+(res.length?res.map((p,i)=>'<button type="button" class="bpick" data-i="'+i+'"><b>'+escH(p.n)+'</b> <span>'+escH(p.c)+' · '+escH(p.z)+'</span></button>').join(''):'<div class="bnote">No match — type latitude, longitude and zone below.</div>');
+}
+function pick(i){
+  const p=found[i];if(!p)return;zone=p.z;$('bRes').innerHTML='';$('bName').value=p.n+(p.c?', '+p.c:'');
+  setCoords(p.la,p.lo);$('bTz').value='';err('');info();
+}
+function myLocation(){
+  if(!navigator.geolocation){err('This browser has no location service.');return;}
+  navigator.geolocation.getCurrentPosition(p=>{zone=browserZone();$('bRes').innerHTML='';$('bName').value='My location';
+    setCoords(p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4));$('bTz').value='';err('');info();},
+    ()=>err('Location was not allowed — search a place or type the coordinates.'),{timeout:8000});
+}
+function now(){
+  const off=(zone&&ianaOff(zone,Date.now()));const w=new Date(Date.now()+(typeof off==='number'?off:-new Date().getTimezoneOffset()/60)*3600000),h=w.getUTCHours();
+  $('bDate').value=w.getUTCFullYear()+'-'+pad(w.getUTCMonth()+1)+'-'+pad(w.getUTCDate());
+  $('bTime').value=((h%12)||12)+':'+pad(w.getUTCMinutes())+' '+(h<12?'am':'pm');info();
+}
+function read(){
+  const ds=$('bDate').value,ts=$('bTime').value.trim();
+  if(!ds)return{err:'Enter the date of birth.'};
+  const tp=parseClock(ts);if(!tp)return{err:ts?'Could not read the time “'+ts+'” — write it like 11:35 pm or 23:35:30.':'Enter the time of birth, like 11:35 pm or 23:35.'};
+  const [y,mo,d]=ds.split('-').map(Number),[h,mi,sc]=tp;
+  if(y<1000||y>9999)return{err:'Enter a four-digit year.'};
+  const lat=parseCoord($('bLat').value,'N','S'),lon=parseCoord($('bLon').value,'E','W');
+  if(!(Math.abs(lat)<=89)||!(Math.abs(lon)<=180))return{err:'Search the place and pick a result, or type latitude and longitude.'};
+  let tz=parseTzTxt($('bTz').value);
+  if(tz===null){if(!zone)return{err:'Type the time zone (e.g. 5:30, -5, +8), or pick the place from search.'};tz=offLocal(zone,y,mo,d,h,mi,sc);}
+  if(typeof tz!=='number'||isNaN(tz)||Math.abs(tz)>14)return{err:'Check the time zone (5:30, -5, +8).'};
+  return{y,mo,d,h,mi,sc,lat,lon,tz,name:$('bName').value.trim()||'Birth place'};
+}
+function compute(){
+  err('');const r=read();if(r.err){err(r.err);return null;}
+  try{
+    const text=chartText(r);
+    try{localStorage.setItem(KEY,JSON.stringify({name:$('bName').value.trim(),lat:r.lat,lon:r.lon,zone,tz:$('bTz').value.trim()}));}catch(e){}
+    return{text,person:$('bPerson').value.trim()};
+  }catch(e){console.error(e);err('Could not compute: '+e.message);return null;}
+}
+function clear(){['bPerson','bDate','bTime'].forEach(id=>$(id).value='');$('bInfo').textContent='';err('');}
+/* wiring */
+try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&isFinite(p.lat)&&isFinite(p.lon)){zone=p.zone||'';$('bName').value=p.name||'';setCoords(p.lat,p.lon);$('bTz').value=p.tz||'';}}catch(e){}
+$('bSearch').addEventListener('click',search);
+$('bMyLoc').addEventListener('click',myLocation);
+$('bNowBtn').addEventListener('click',now);
+$('bRes').addEventListener('click',e=>{const b=e.target.closest('.bpick');if(b)pick(+b.dataset.i);});
+/* A retyped place or hand-edited coordinates must never keep the previous place's zone */
+$('bName').addEventListener('input',()=>{zone='';setCoords('','');$('bRes').innerHTML='';info();});
+['bLat','bLon'].forEach(id=>$(id).addEventListener('input',()=>{zone='';$('bJh').value='';info();}));
+$('bJh').addEventListener('input',()=>{const p=parseJHoraPlace($('bJh').value);zone='';$('bLat').value=p?p.lat.toFixed(5):'';$('bLon').value=p?p.lon.toFixed(5):'';info();});
+['bDate','bTime','bTz'].forEach(id=>$(id).addEventListener('input',info));
+info();
+return{compute,search,clear,chartText};
+})();
+
 /* ══ EVENTS ════════════════════════════════════════════════════════════════ */
 function showToast(msg){const t=el('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400);}
 ['m-name','m-div','m-date','m-time','m-loc'].forEach(id=>el(id).addEventListener('input',renderAll));
@@ -1606,12 +1907,31 @@ el('tog-swap').addEventListener('click',()=>{
   el('panel-north').style.order=state.swap?'1':'2';
 });
 let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(renderAll,80);});
-const openM=()=>{el('modal').style.display='flex';el('jtin').value='';hideErr();};
+function setTab(t){
+  const f=t==='form';
+  el('tab-form').classList.toggle('on',f);el('tab-paste').classList.toggle('on',!f);
+  el('pane-form').style.display=f?'':'none';el('pane-paste').style.display=f?'none':'';
+  el('bcompute').style.display=f?'':'none';el('bparse').style.display=f?'none':'';el('bsample').style.display=f?'none':'';
+}
+const openM=()=>{el('modal').style.display='flex';el('jtin').value='';hideErr();el('bErr').textContent='';setTab('form');};
+el('tab-form').addEventListener('click',()=>setTab('form'));
+el('tab-paste').addEventListener('click',()=>setTab('paste'));
+function generateFromForm(){
+  const r=BirthData.compute();if(!r)return;
+  if(!applyChartText(r.text))return;
+  if(r.person){el('m-name').value=r.person;renderAll();}
+  showToast('Chart generated ✓');
+}
+el('bcompute').addEventListener('click',generateFromForm);
+el('pane-form').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
+  e.preventDefault();e.target.id==='bName'?BirthData.search():generateFromForm();
+});
 const closeM=()=>{el('modal').style.display='none';};
 const showErr=msg=>{el('jerr').textContent=msg;el('jerr').style.display='block';el('jtin').classList.add('err');};
 const hideErr=()=>{el('jerr').style.display='none';el('jtin').classList.remove('err');};
 el('btn-jhora').addEventListener('click',openM);
-el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;state.extras={};state.pts={};state.calc=null;state.panch={};if(_demoSnap){_demoSnap=null;syncSettingsUI();}buildSidebar();renderAll();});
+el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;state.extras={};state.pts={};state.calc=null;state.panch={};if(_demoSnap){_demoSnap=null;syncSettingsUI();}BirthData.clear();buildSidebar();renderAll();});
 el('mcls').addEventListener('click',closeM);el('mcan').addEventListener('click',closeM);
 
 /* ── Transit modal ─────────────────────────────────────────────────────── */
@@ -1639,10 +1959,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();closeSetti
    the birth details populate the right column. */
 const SAMPLE_JHORA="Body                    Longitude        Nakshatra Pada Rasi Navamsa\n\nLagna                   27 Cp 53' 24.75\" Dhan      2    Cp   Vi\nSun - MK                12 Ta 31' 48.14\" Rohi      1    Ta   Ar\nMoon - BK               14 Cn 57' 23.83\" Push      4    Cn   Sc\nMars - PK                8 Vi 18' 16.19\" UPha      4    Vi   Pi\nMercury (R) - AmK       20 Ta 00' 35.12\" Rohi      4    Ta   Cn\nJupiter (R) - GK         8 Li 14' 58.28\" Swat      1    Li   Sg\nVenus - DK               2 Ar 48' 34.77\" Aswi      1    Ar   Ar\nSaturn (R) - AK         22 Vi 17' 26.14\" Hast      4    Vi   Cn\nRahu                    20 Ge 18' 33.90\" Puna      1    Ge   Ar\nKetu                    20 Sg 18' 33.90\" PSha      3    Sg   Li\nMaandi                  13 Pi 22' 50.81\" UBha      4    Pi   Sc\nGulika                   0 Pi 19' 15.98\" PBha      4    Pi   Cn\nBhava Lagna             13 Aq 10' 21.24\" Sata      2    Aq   Cp\nHora Lagna              13 Sc 48' 54.34\" Anu       4    Sc   Sc\nGhati Lagna             15 Aq 44' 33.64\" Sata      3    Aq   Aq\nVighati Lagna           25 Ta 22' 50.14\" Mrig      1    Ta   Le\nDhooma                  25 Vi 51' 48.14\" Chit      1    Vi   Le\nVyatipata                4 Li 08' 11.86\" Chit      4    Li   Sc\nParivesha                4 Ar 08' 11.86\" Aswi      2    Ar   Ta\nIndra Chapa             25 Pi 51' 48.14\" Reva      3    Pi   Aq\nUpaketu                 12 Ar 31' 48.14\" Aswi      4    Ar   Cn\nKaala                    2 Ta 02' 22.19\" Krit      2    Ta   Cp\nMrityu                  10 Sg 39' 03.84\" Mool      4    Sg   Cn\nArtha Prahara            0 Cp 45' 35.47\" USha      2    Cp   Cp\nYama Ghantaka           22 Cp 53' 01.67\" Srav      4    Cp   Cn\nPrana Sphuta            19 Ar 46' 19.73\" Bhar      2    Ar   Vi\nDeha Sphuta             29 Ge 58' 26.60\" Puna      3    Ge   Ge\nMrityu Sphuta           14 Li 46' 40.01\" Swat      3    Li   Aq\nSookshma TriSphuta       4 Aq 31' 26.34\" Dhan      4    Aq   Sc\nTithi Sphuta             2 Ge 25' 35.69\" Mrig      3    Ge   Li\nYoga Sphuta (Sun-Moon)  27 Le 29' 11.96\" UPha      1    Le   Sg\nRahu Tithi Sphuta        7 Ta 46' 45.76\" Krit      4    Ta   Pi\nKshetra Sphuta           1 Cn 30' 38.30\" Puna      4    Cn   Cn\nBeeja Sphuta            23 Sc 35' 21.19\" Jye       3    Sc   Aq\nTriSphuta               13 Ar 10' 04.56\" Aswi      4    Ar   Cn\nChatusSphuta            25 Ta 41' 52.70\" Mrig      1    Ta   Le\nPanchaSphuta            16 Le 00' 26.60\" PPha      1    Le   Le\n\nC:\\Users\\reach\\Documents\\Jhora\\Sandeep\n\nNatal Chart\n\nDate:          May 27, 1982\nTime:          11:35:00 pm\nTime Zone:     5:30:00 (East of GMT)\nPlace:         82 E 01' 00\", 16 N 35' 00\"\n               Amalapuram, India\nAltitude:      0.00 meters\n\nLunar Yr-Mo:   Dundubhi - Jyeshtha\nTithi:         Sukla Shashthi (Ve) (79.78% left)\nVedic Weekday: Thursday (Ju)\nNakshatra:     Pushyami (Sa) (12.83% left)\nYoga:          Dhruva (Ke) (93.85% left)\nKarana:        Kaulava (Ma) (59.56% left)\nHora Lord:     Mercury (5 min sign: Ge)\nMahakala Hora: Venus (5 min sign: Sc)\nKaala Lord:    Mars (Mahakala: Mars)\n\nSunrise:       5:32:26 am\nSunset:        6:25:40 pm\nJanma Ghatis:  45.1071\n\nAyanamsa:      23-35-44.69\nSidereal Time: 15:52:56\n";
 el('bsample').addEventListener('click',()=>{el('jtin').value=SAMPLE_JHORA;hideErr();el('bparse').click();});
-el('bparse').addEventListener('click',()=>{
-  const txt=el('jtin').value;
+function applyChartText(txt){
   const res=parseJhora(txt);
-  if(!Object.keys(res).length){showErr('No planet data found. Paste JHora Basic Data section.');return;}
+  if(!Object.keys(res).length){showErr('No planet data found. Paste JHora Basic Data section.');return false;}
   Object.assign(state.data,res);
   // A new paste is a new chart: special points + panchanga are replaced (never carried over from the previous chart)
   if(_demoSnap)setDemo(false,true);   // a real import ends demo mode (keeps the imported chart)
@@ -1663,7 +1982,9 @@ el('bparse').addEventListener('click',()=>{
   }
   state.rawJhora=txt;  // keep the full paste verbatim for the header Copy button
   state.selectedPlanet=null;closeM();buildSidebar();renderAll();
-});
+  return true;
+}
+el('bparse').addEventListener('click',()=>applyChartText(el('jtin').value));
 el('btn-es-png').addEventListener('click',()=>exportPNG('south'));
 el('btn-copy-jhora').addEventListener('click',()=>{
   const raw=state.rawJhora||'';
