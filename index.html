@@ -87,12 +87,13 @@ main{flex:1;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;a
 .mta.err{border-color:#EF4444;}.merr{color:#EF4444;font-size:10px;margin-top:4px;display:none;}
 .mfoot{padding:9px 16px 15px;display:flex;justify-content:flex-end;gap:6px;}
 .mcancel{background:var(--bg);border:1.5px solid var(--border);color:#6B7280;font-size:11px;font-weight:600;padding:5px 13px;border-radius:6px;cursor:pointer;font-family:var(--font);}
-#modal .mbox{max-height:94vh;overflow-y:auto;}
+#modal .mbox,#transitModal .mbox{max-height:94vh;overflow-y:auto;}
 .mtabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--border);}
 .mtab{font-family:var(--font);font-size:11px;font-weight:700;padding:6px 12px;border:1px solid transparent;border-bottom:none;border-radius:6px 6px 0 0;background:none;color:#6B7280;cursor:pointer;}
 .mtab.on{background:#16152A;color:#fff;}
 .bl{display:block;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#6B7280;margin:8px 0 3px;}
 #pane-form>.bl:first-child{margin-top:0;}
+#tpane-form>.bgrid:first-child>div>.bl{margin-top:0;}
 .bi{width:100%;border:1px solid var(--border);border-radius:5px;padding:5px 8px;font-size:12px;font-family:var(--font);color:var(--text);background:#fff;outline:none;}
 .bi:focus{border-color:#5046E4;}
 .bgrid{display:grid;gap:6px;align-items:end;}
@@ -242,16 +243,43 @@ svg [data-tip],.degflow [data-tip],.ic{cursor:help;}
   <div class="moverlay" id="transitModal" style="display:none">
     <div class="mbox">
       <div class="mhead">
-        <div><div class="mt">Import Transit from Jagannatha Hora</div><div class="ms">Paste Basic Data section — date only needed</div></div>
+        <div><div class="mt">Transit data</div><div class="ms">Enter date, time and place, or paste from Jagannatha Hora</div></div>
         <button class="mcls" id="tcls">✕</button>
       </div>
-      <div class="mbody">
+      <div class="mtabs">
+        <button type="button" class="mtab on" id="ttab-form">Date, time &amp; place</button>
+        <button type="button" class="mtab" id="ttab-paste">JHora paste</button>
+      </div>
+      <div class="mbody" id="tpane-form">
+        <div class="bgrid" style="grid-template-columns:1fr 1fr auto">
+          <div><label class="bl" for="tDate">Transit date</label><input class="bi" id="tDate" type="date"></div>
+          <div><label class="bl" for="tTime">Transit time</label><input class="bi" id="tTime" type="text" placeholder="11:35 pm or 23:35"></div>
+          <button type="button" class="mcancel" id="tNowBtn" title="Fill in the current date and time at the place">Now</button>
+        </div>
+        <label class="bl" for="tName">Place</label>
+        <div class="bgrid" style="grid-template-columns:1fr auto auto;margin-top:0">
+          <input class="bi" id="tName" type="text" placeholder="Type a town or city, then Search">
+          <button type="button" class="mcancel" id="tSearch">Search</button>
+          <button type="button" class="mcancel" id="tMyLoc" title="Use this device's position">My location</button>
+        </div>
+        <div id="tRes"></div>
+        <div class="bgrid" style="grid-template-columns:1fr 1fr 1fr">
+          <div><label class="bl" for="tLat">Latitude (+N / −S)</label><input class="bi" id="tLat" type="text"></div>
+          <div><label class="bl" for="tLon">Longitude (+E / −W)</label><input class="bi" id="tLon" type="text"></div>
+          <div><label class="bl" for="tTz">Zone (blank = auto)</label><input class="bi" id="tTz" type="text" placeholder="auto"></div>
+        </div>
+        <label class="bl" for="tJh">…or coordinates as JHora writes them</label><input class="bi" id="tJh" type="text" placeholder="82E01 16N35">
+        <div class="bnote" id="tInfo"></div>
+        <div class="merr" id="tErr" style="display:block"></div>
+      </div>
+      <div class="mbody" id="tpane-paste" style="display:none">
         <textarea class="mta" id="ttin" placeholder="Lagna   1 Cn 27' 26&quot;&#10;Sun     4 Sc  8' 19&quot;&#10;Moon    4 Cp 42' 16&quot;&#10;Mars    3 Le 23'&#10;..."></textarea>
         <div class="merr" id="terr"></div>
       </div>
       <div class="mfoot">
         <button class="mcancel" id="tcan">Cancel</button>
-        <button class="btn btn-dark" id="tparse">Populate Transit →</button>
+        <button class="btn btn-dark" id="tcompute">Generate transit →</button>
+        <button class="btn btn-dark" id="tparse" style="display:none">Populate Transit →</button>
       </div>
     </div>
   </div>
@@ -1770,73 +1798,82 @@ function chartText(r){
 }
 
 /* ── Form ─────────────────────────────────────────────────────────────── */
-const KEY='astrogaami.dual.place';
+function makeForm(p,KEY,what){
+const F_=id=>$(p+id);
 let zone='',found=[];
-const err=m=>{$('bErr').textContent=m||'';};
+const err=m=>{F_('Err').textContent=m||'';};
 function fzTxt(h){const t=Math.round(Math.abs(h)*60);return 'UTC'+(h<0?'−':'+')+Math.floor(t/60)+':'+pad(t%60);}
 function info(){
-  const out=$('bInfo'),ds=$('bDate').value,tp=parseClock($('bTime').value),manual=$('bTz').value.trim();
+  const out=F_('Info'),ds=F_('Date').value,tp=parseClock(F_('Time').value),manual=F_('Tz').value.trim();
   out.textContent='';if(!zone||!ds||manual)return;
   const [y,mo,d]=ds.split('-').map(Number),o=tp?offLocal(zone,y,mo,d,tp[0],tp[1],tp[2]):ianaOff(zone,Date.UTC(y,mo-1,d,12));
   if(o!=null)out.textContent=zone+' on that date: '+fzTxt(o);
 }
-function setCoords(lat,lon){$('bLat').value=lat;$('bLon').value=lon;$('bJh').value=(lat===''||lon==='')?'':fmtJHoraPlace(+lat,+lon);}
+function setCoords(lat,lon){F_('Lat').value=lat;F_('Lon').value=lon;F_('Jh').value=(lat===''||lon==='')?'':fmtJHoraPlace(+lat,+lon);}
 async function search(){
-  const q=$('bName').value.trim(),box=$('bRes');if(q.length<2){err('Type at least two letters of the place.');return;}
+  const q=F_('Name').value.trim(),box=F_('Res');if(q.length<2){err('Type at least two letters of the place.');return;}
   err('');box.innerHTML='<div class="bnote">Searching…</div>';
   const {res,note}=await geoFind(q.split(',')[0].trim());found=res;
   box.innerHTML=(note?'<div class="bnote">'+escH(note)+'</div>':'')+(res.length?res.map((p,i)=>'<button type="button" class="bpick" data-i="'+i+'"><b>'+escH(p.n)+'</b> <span>'+escH(p.c)+' · '+escH(p.z)+'</span></button>').join(''):'<div class="bnote">No match — type latitude, longitude and zone below.</div>');
 }
 function pick(i){
-  const p=found[i];if(!p)return;zone=p.z;$('bRes').innerHTML='';$('bName').value=p.n+(p.c?', '+p.c:'');
-  setCoords(p.la,p.lo);$('bTz').value='';err('');info();
+  const p=found[i];if(!p)return;zone=p.z;F_('Res').innerHTML='';F_('Name').value=p.n+(p.c?', '+p.c:'');
+  setCoords(p.la,p.lo);F_('Tz').value='';err('');info();
 }
 function myLocation(){
   if(!navigator.geolocation){err('This browser has no location service.');return;}
-  navigator.geolocation.getCurrentPosition(p=>{zone=browserZone();$('bRes').innerHTML='';$('bName').value='My location';
-    setCoords(p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4));$('bTz').value='';err('');info();},
+  navigator.geolocation.getCurrentPosition(p=>{zone=browserZone();F_('Res').innerHTML='';F_('Name').value='My location';
+    setCoords(p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4));F_('Tz').value='';err('');info();},
     ()=>err('Location was not allowed — search a place or type the coordinates.'),{timeout:8000});
 }
 function now(){
   const off=(zone&&ianaOff(zone,Date.now()));const w=new Date(Date.now()+(typeof off==='number'?off:-new Date().getTimezoneOffset()/60)*3600000),h=w.getUTCHours();
-  $('bDate').value=w.getUTCFullYear()+'-'+pad(w.getUTCMonth()+1)+'-'+pad(w.getUTCDate());
-  $('bTime').value=((h%12)||12)+':'+pad(w.getUTCMinutes())+' '+(h<12?'am':'pm');info();
+  F_('Date').value=w.getUTCFullYear()+'-'+pad(w.getUTCMonth()+1)+'-'+pad(w.getUTCDate());
+  F_('Time').value=((h%12)||12)+':'+pad(w.getUTCMinutes())+' '+(h<12?'am':'pm');info();
 }
 function read(){
-  const ds=$('bDate').value,ts=$('bTime').value.trim();
-  if(!ds)return{err:'Enter the date of birth.'};
-  const tp=parseClock(ts);if(!tp)return{err:ts?'Could not read the time “'+ts+'” — write it like 11:35 pm or 23:35:30.':'Enter the time of birth, like 11:35 pm or 23:35.'};
+  const ds=F_('Date').value,ts=F_('Time').value.trim();
+  if(!ds)return{err:'Enter the '+what+' date.'};
+  const tp=parseClock(ts);if(!tp)return{err:ts?'Could not read the time “'+ts+'” — write it like 11:35 pm or 23:35:30.':'Enter the '+what+' time, like 11:35 pm or 23:35.'};
   const [y,mo,d]=ds.split('-').map(Number),[h,mi,sc]=tp;
   if(y<1000||y>9999)return{err:'Enter a four-digit year.'};
-  const lat=parseCoord($('bLat').value,'N','S'),lon=parseCoord($('bLon').value,'E','W');
+  const lat=parseCoord(F_('Lat').value,'N','S'),lon=parseCoord(F_('Lon').value,'E','W');
   if(!(Math.abs(lat)<=89)||!(Math.abs(lon)<=180))return{err:'Search the place and pick a result, or type latitude and longitude.'};
-  let tz=parseTzTxt($('bTz').value);
+  let tz=parseTzTxt(F_('Tz').value);
   if(tz===null){if(!zone)return{err:'Type the time zone (e.g. 5:30, -5, +8), or pick the place from search.'};tz=offLocal(zone,y,mo,d,h,mi,sc);}
   if(typeof tz!=='number'||isNaN(tz)||Math.abs(tz)>14)return{err:'Check the time zone (5:30, -5, +8).'};
-  return{y,mo,d,h,mi,sc,lat,lon,tz,name:$('bName').value.trim()||'Birth place'};
+  return{y,mo,d,h,mi,sc,lat,lon,tz,name:F_('Name').value.trim()||what+' place'};
 }
 function compute(){
   err('');const r=read();if(r.err){err(r.err);return null;}
   try{
     const text=chartText(r);
-    try{localStorage.setItem(KEY,JSON.stringify({name:$('bName').value.trim(),lat:r.lat,lon:r.lon,zone,tz:$('bTz').value.trim()}));}catch(e){}
-    return{text,person:$('bPerson').value.trim()};
+    try{localStorage.setItem(KEY,JSON.stringify({name:F_('Name').value.trim(),lat:r.lat,lon:r.lon,zone,tz:F_('Tz').value.trim()}));}catch(e){}
+    return{text,person:F_('Person')?F_('Person').value.trim():''};
   }catch(e){console.error(e);err('Could not compute: '+e.message);return null;}
 }
-function clear(){['bPerson','bDate','bTime'].forEach(id=>$(id).value='');$('bInfo').textContent='';err('');}
+function clear(){['bPerson','bDate','bTime'].forEach(id=>$(id).value='');F_('Info').textContent='';err('');}
 /* wiring */
-try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&isFinite(p.lat)&&isFinite(p.lon)){zone=p.zone||'';$('bName').value=p.name||'';setCoords(p.lat,p.lon);$('bTz').value=p.tz||'';}}catch(e){}
-$('bSearch').addEventListener('click',search);
-$('bMyLoc').addEventListener('click',myLocation);
-$('bNowBtn').addEventListener('click',now);
-$('bRes').addEventListener('click',e=>{const b=e.target.closest('.bpick');if(b)pick(+b.dataset.i);});
+try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&isFinite(p.lat)&&isFinite(p.lon)){zone=p.zone||'';F_('Name').value=p.name||'';setCoords(p.lat,p.lon);F_('Tz').value=p.tz||'';}}catch(e){}
+F_('Search').addEventListener('click',search);
+F_('MyLoc').addEventListener('click',myLocation);
+F_('NowBtn').addEventListener('click',now);
+F_('Res').addEventListener('click',e=>{const b=e.target.closest('.bpick');if(b)pick(+b.dataset.i);});
 /* A retyped place or hand-edited coordinates must never keep the previous place's zone */
-$('bName').addEventListener('input',()=>{zone='';setCoords('','');$('bRes').innerHTML='';info();});
-['bLat','bLon'].forEach(id=>$(id).addEventListener('input',()=>{zone='';$('bJh').value='';info();}));
-$('bJh').addEventListener('input',()=>{const p=parseJHoraPlace($('bJh').value);zone='';$('bLat').value=p?p.lat.toFixed(5):'';$('bLon').value=p?p.lon.toFixed(5):'';info();});
-['bDate','bTime','bTz'].forEach(id=>$(id).addEventListener('input',info));
+F_('Name').addEventListener('input',()=>{zone='';setCoords('','');F_('Res').innerHTML='';info();});
+['Lat','Lon'].forEach(id=>F_(id).addEventListener('input',()=>{zone='';F_('Jh').value='';info();}));
+F_('Jh').addEventListener('input',()=>{const p=parseJHoraPlace(F_('Jh').value);zone='';F_('Lat').value=p?p.lat.toFixed(5):'';F_('Lon').value=p?p.lon.toFixed(5):'';info();});
+['Date','Time','Tz'].forEach(id=>F_(id).addEventListener('input',info));
 info();
-return{compute,search,clear,chartText};
+/* copy another form's place into this one when this one has none */
+function usePlace(src){
+  if(F_('Lat').value||F_('Name').value||!src.lat)return;
+  zone=src.zone;F_('Name').value=src.name;setCoords(src.lat,src.lon);F_('Tz').value=src.tz;info();
+}
+const place=()=>({name:F_('Name').value,lat:F_('Lat').value,lon:F_('Lon').value,tz:F_('Tz').value,zone});
+return{compute,search,clear,now,usePlace,place};
+}
+return{birth:makeForm('b','astrogaami.dual.place','birth'),transit:makeForm('t','astrogaami.dual.transitPlace','transit'),chartText};
 })();
 
 /* ══ EVENTS ════════════════════════════════════════════════════════════════ */
@@ -1917,7 +1954,7 @@ const openM=()=>{el('modal').style.display='flex';el('jtin').value='';hideErr();
 el('tab-form').addEventListener('click',()=>setTab('form'));
 el('tab-paste').addEventListener('click',()=>setTab('paste'));
 function generateFromForm(){
-  const r=BirthData.compute();if(!r)return;
+  const r=BirthData.birth.compute();if(!r)return;
   if(!applyChartText(r.text))return;
   if(r.person){el('m-name').value=r.person;renderAll();}
   showToast('Chart generated ✓');
@@ -1925,17 +1962,29 @@ function generateFromForm(){
 el('bcompute').addEventListener('click',generateFromForm);
 el('pane-form').addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
-  e.preventDefault();e.target.id==='bName'?BirthData.search():generateFromForm();
+  e.preventDefault();e.target.id==='bName'?BirthData.birth.search():generateFromForm();
 });
 const closeM=()=>{el('modal').style.display='none';};
 const showErr=msg=>{el('jerr').textContent=msg;el('jerr').style.display='block';el('jtin').classList.add('err');};
 const hideErr=()=>{el('jerr').style.display='none';el('jtin').classList.remove('err');};
 el('btn-jhora').addEventListener('click',openM);
-el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;state.extras={};state.pts={};state.calc=null;state.panch={};if(_demoSnap){_demoSnap=null;syncSettingsUI();}BirthData.clear();buildSidebar();renderAll();});
+el('btn-clear').addEventListener('click',()=>{Object.keys(state.data).forEach(k=>state.data[k]=null);state.selectedPlanet=null;state.rawJhora='';state.transit=null;state.extras={};state.pts={};state.calc=null;state.panch={};if(_demoSnap){_demoSnap=null;syncSettingsUI();}BirthData.birth.clear();BirthData.transit.clear();buildSidebar();renderAll();});
 el('mcls').addEventListener('click',closeM);el('mcan').addEventListener('click',closeM);
 
 /* ── Transit modal ─────────────────────────────────────────────────────── */
-const openT=()=>{el('transitModal').style.display='flex';el('ttin').value='';hideTErr();};
+function setTTab(t){
+  const f=t==='form';
+  el('ttab-form').classList.toggle('on',f);el('ttab-paste').classList.toggle('on',!f);
+  el('tpane-form').style.display=f?'':'none';el('tpane-paste').style.display=f?'none':'';
+  el('tcompute').style.display=f?'':'none';el('tparse').style.display=f?'none':'';
+}
+const openT=()=>{
+  el('transitModal').style.display='flex';el('ttin').value='';hideTErr();el('tErr').textContent='';setTTab('form');
+  BirthData.transit.usePlace(BirthData.birth.place());        // start from the birth place
+  if(!state.transit)BirthData.transit.now();                  // no transit loaded: start from this moment
+};
+el('ttab-form').addEventListener('click',()=>setTTab('form'));
+el('ttab-paste').addEventListener('click',()=>setTTab('paste'));
 const closeT=()=>{el('transitModal').style.display='none';};
 const showTErr=msg=>{el('terr').textContent=msg;el('terr').style.display='block';el('ttin').classList.add('err');};
 const hideTErr=()=>{el('terr').style.display='none';el('ttin').classList.remove('err');};
@@ -1943,14 +1992,21 @@ el('btn-transit').addEventListener('click',openT);
 el('tcls').addEventListener('click',closeT);el('tcan').addEventListener('click',closeT);
 el('transitModal').addEventListener('click',e=>{if(e.target===el('transitModal'))closeT();});
 el('btn-clear-transit').addEventListener('click',()=>{state.transit=null;renderAll();showToast('Transit cleared');});
-el('tparse').addEventListener('click',()=>{
-  const txt=el('ttin').value;
+function applyTransitText(txt){
   const res=parseJhora(txt);
-  if(!Object.keys(res).length){showTErr('No planet data found. Paste JHora Basic Data section.');return;}
+  if(!Object.keys(res).length){showTErr('No planet data found. Paste JHora Basic Data section.');return false;}
   const meta=parseJhoraMeta(txt);
   state.transit={data:res, date:meta.date||'', raw:txt};
   closeT();renderAll();
   showToast(meta.date?'Transit loaded · '+meta.date:'Transit loaded (add Date: line for auto date)');
+  return true;
+}
+el('tparse').addEventListener('click',()=>applyTransitText(el('ttin').value));
+function transitFromForm(){const r=BirthData.transit.compute();if(r)applyTransitText(r.text);}
+el('tcompute').addEventListener('click',transitFromForm);
+el('tpane-form').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
+  e.preventDefault();e.target.id==='tName'?BirthData.transit.search():transitFromForm();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();closeSettings();closeT();}});
 /* A clean, realistic sample — a full birth chart with dense multi-planet signs
