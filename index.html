@@ -6,6 +6,9 @@
 <title>Astrogaami — Dual Chart</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tz-lookup@6.1.25/tz.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{--bg:#F2F0EC;--white:#fff;--border:#D5D0C8;--text:#1E1C18;--muted:#9CA3AF;--subtle:#B0A898;--ink:#16152A;--font:'Noto Sans',Arial,sans-serif;}
@@ -152,13 +155,31 @@ main.has-sw{padding-left:60px;padding-right:60px;}
   .crow{margin:0 auto;}
   .note .nh,.note .nx,.note .nw{display:none!important;}.note:focus-within{outline:none;}
 }
+/* brand (text logo) on a light header */
+header{background:#fff;color:#16152A;border-bottom:1px solid var(--border);box-shadow:none;}
+header .btn-ghost{background:#F3F4F6;border-color:#E5E7EB;color:#16152A;}
+.brand{display:flex;align-items:center;gap:6px;font-family:'Baloo 2',var(--font);font-weight:800;line-height:1;}
+.brand i{font-style:normal;width:30px;height:30px;border-radius:50%;background:#B8052B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;padding-top:2px;}
+.brand b{font-size:23px;font-weight:800;color:#141414;letter-spacing:-.01em;}.brand b span{color:#B8052B;}
+.hb .sub{opacity:1;color:#6B7280;}
+.btn-batch{background:#B8052B;color:#fff;}.btn:disabled{opacity:.4;cursor:default;}
+/* batch */
+#batchModal .mbox{max-width:640px;max-height:94vh;overflow-y:auto;}
+#batchModal .mta{height:130px;}
+.bx-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;}
+.bx-row label{display:flex;align-items:center;gap:5px;}
+.bx-row .bi{width:auto;}
+.bx-bar{height:5px;background:#EEEBE5;border-radius:3px;margin-top:10px;overflow:hidden;}.bx-bar div{height:100%;width:0;background:#15803D;}
+#bx-log{height:120px;overflow-y:auto;font-size:11px;line-height:1.6;margin-top:8px;color:#15803D;overflow-wrap:anywhere;}
+#bx-log .err{color:#B91C1C;}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="hb"><span class="logo">✦ Astrogaami</span><span class="sub">Dual Chart</span></div>
+    <div class="hb"><span class="brand"><i>गं</i><b>astro<span>gaami</span></b></span><span class="sub">Dual Chart</span></div>
     <div class="ha">
+      <button class="btn btn-batch" id="btn-batch" title="Many charts at once: CSV or .jhd files to a ZIP">▤ Batch</button>
       <button class="btn btn-ghost" id="btn-clear">Clear</button>
       <button class="btn btn-ghost" id="btn-settings" title="Settings">⚙ Settings</button>
       <button class="btn btn-amber" id="btn-jhora" style="padding:6px 44px" title="Enter birth details, or paste from JHora">⚡ Birth data</button>
@@ -332,6 +353,40 @@ main.has-sw{padding-left:60px;padding-right:60px;}
         <button class="btn btn-dark" id="tcompute">Generate transit →</button>
         <button class="btn btn-dark" id="tparse" style="display:none">Populate Transit →</button>
       </div>
+    </div>
+  </div>
+</div>
+<div class="moverlay" id="batchModal" style="display:none">
+  <div class="mbox">
+    <div class="mhead"><div><div class="mt">Batch charts</div><div class="ms">CSV rows or .jhd files → one ZIP</div></div><button class="mcls" id="bx-close">✕</button></div>
+    <div class="mtabs"><button type="button" class="mtab on" id="bx-tab-csv">CSV / pasted rows</button><button type="button" class="mtab" id="bx-tab-jhd">.jhd files</button></div>
+    <div class="mbody">
+      <div id="bx-pane-csv">
+        <label class="bl" style="margin-top:0">Name, Year, Month, Day, Hour (0–23), Minute, Second, City, Country</label>
+        <textarea class="mta" id="bx-data" placeholder="Sandeep,1982,05,27,23,35,0,Amalapuram,India"></textarea>
+        <div class="bx-row"><input type="file" id="bx-csvfile" accept=".csv,.txt,.xlsx,.xls"><button type="button" class="mcancel" id="bx-template">Template</button></div>
+      </div>
+      <div id="bx-pane-jhd" style="display:none">
+        <input type="file" id="bx-files" accept=".jhd" multiple>
+        <div class="bnote">Select any number of .jhd files. Output keeps each file's name.</div>
+      </div>
+      <div class="bx-row">
+        <label><input type="checkbox" id="bx-jhd" checked> JHD files</label>
+        <label><input type="checkbox" id="bx-img" checked> Chart images</label>
+        <label>Image size <select class="bi" id="bx-size"><option value="1">Standard</option><option value="2">High (2×)</option></select></label>
+      </div>
+      <div class="bx-row">
+        <label>Prefix <input class="bi" id="bx-prefix" type="text" placeholder="optional" style="width:110px"></label>
+        <label>File name <select class="bi" id="bx-naming"><option value="name_date">Name + date</option><option value="name_only">Name only</option><option value="sequential">Chart_001</option></select></label>
+      </div>
+      <div class="bnote">Images use your current colour, toggles and Settings. Positions are computed here (Lahiri, true node); the report lists bodies near a boundary to check in JHora.</div>
+      <div class="bx-bar"><div id="bx-bar"></div></div>
+      <div class="bnote" id="bx-status"></div>
+      <div id="bx-log"></div>
+    </div>
+    <div class="mfoot">
+      <button class="mcancel" id="bx-pause">Pause</button><button class="mcancel" id="bx-stop">Stop</button>
+      <button class="btn btn-dark" id="bx-run">Generate →</button><button class="btn btn-green" id="bx-zip">↓ ZIP</button>
     </div>
   </div>
 </div>
@@ -1573,9 +1628,8 @@ async function exportPNG(which){
     },'image/png');
   }catch(e){console.error(e);showToast('Export failed');}
 }
-async function exportDualPNG(){
-  showToast('Rendering…');
-  try{
+async function renderDualCanvas(scale){
+    try{await document.fonts.load("800 50px 'Baloo 2'",'गंastrogaami');}catch(e){}
     const CHART=1000;const PAD=44,GAP=44,FOOT_H=state.footer?40:0;
     const panLine=state.showPanch?panchangaLine(CHART*2+GAP):'';
     const META_H=panLine?122:88;
@@ -1605,6 +1659,8 @@ async function exportDualPNG(){
     const hEl=mk('text',{x:PAD,y:hy,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':'50'});
     hEl.appendChild(mk('tspan',{'font-weight':'800',fill:P.text},title));
     if(sub)hEl.appendChild(mk('tspan',{'font-weight':'400',fill:P.text,'xml:space':'preserve'},'    '+sub));
+    _mcv.font=`800 50px ${F}`;let tw=_mcv.measureText(title).width;_mcv.font=`400 50px ${F}`;tw+=_mcv.measureText('    '+sub).width;
+    const room=W-PAD*2;if(tw>room)hEl.setAttribute('font-size',Math.max(26,Math.floor(50*room/tw)));
     hsvg.appendChild(hEl);
     if(panLine)hsvg.appendChild(mk('text',{x:PAD,y:92,'text-anchor':'start','dominant-baseline':'middle','font-family':F,'font-size':'30','font-weight':'400',fill:P.text,'xml:space':'preserve'},panLine));
     injectFont(hsvg);
@@ -1625,7 +1681,7 @@ async function exportDualPNG(){
     // Left = birth; right = transit (when loaded) or North — same builder as the screen
     const sSvg=svgToStr(buildChart('birth'));
     const nSvg=svgToStr(buildChart('other'));
-    const SC=2;
+    const SC=scale;
     const jobs=[svgToPNGBlob(sSvg,CHART*SC),svgToPNGBlob(nSvg,CHART*SC),svgToPNGBlob(headSvgStr,W*SC,META_H*SC)];
     if(tableStr)jobs.push(svgToPNGBlob(tableStr,tableW*SC,tableH*SC));
     if(legend)jobs.push(svgToPNGBlob(legend.str,tableW*SC,legend.h*SC));
@@ -1646,6 +1702,12 @@ async function exportDualPNG(){
     if(tableStr){ctx.drawImage(imgs[idx],PAD,chartY+CHART+14,tableW,tableH);idx++;}
     if(legend){ctx.drawImage(imgs[idx],PAD,chartY+CHART+14+tableH+6,tableW,legend.h);idx++;}
     if(footStr){ctx.drawImage(imgs[idx],0,H-FOOT_H-PAD/2,W,FOOT_H);}
+    return cv;
+}
+async function exportDualPNG(){
+  showToast('Rendering…');
+  try{
+    const cv=await renderDualCanvas(2),name=v('m-name'),dv=v('m-div')||'D1';
     cv.toBlob(b=>{if(!b){showToast('Export failed');return;}dlBlob(b,`${name||'Chart'}_${dv}_${Date.now()}.png`);showToast('Dual PNG exported ✓');},'image/png');
   }catch(e){console.error(e);showToast('Export failed');}
 }
@@ -2345,6 +2407,196 @@ el('modal').addEventListener('click',e=>{if(e.target===el('modal'))closeM();});
 el('jtin').value=SAMPLE_JHORA;el('bparse').click();el('jtin').value='';
 
 buildPalette();buildSidebar();renderAll();
+/* ══ BATCH — CSV rows or .jhd files → ZIP of JHD files and/or Dual chart images ══
+   IMPORTS: name, date, time, place (CSV) · date, time, zone, lat, lon, place (.jhd)
+   COMPUTES: lat/lon + zone for CSV rows, and every planet position in the images */
+const Batch=(()=>{
+const $=el,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let tab='csv',running=false,paused=false,stopped=false,zipBlob=null,zipName='',lastCall=0;
+const places=new Map();
+
+/* ── place lookup: Nominatim, then Photon; one request per 1.1 s; cached ── */
+async function getJSON(url){
+  const wait=lastCall+1100-Date.now();if(wait>0)await sleep(wait);lastCall=Date.now();
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();}finally{clearTimeout(t);}
+}
+function best(list,q){const s=q.toLowerCase();
+  const score=c=>(c.country&&s.includes(c.country.toLowerCase())?2:0)+(c.name&&s.includes(c.name.toLowerCase().split(',')[0])?1:0);
+  return list.map(c=>[score(c),c]).sort((a,b)=>b[0]-a[0])[0][1];}
+async function findPlace(q){
+  const key=q.toLowerCase();if(places.has(key))return places.get(key);
+  const e=encodeURIComponent(q);let hit=null,answered=false;
+  try{const d=await getJSON(`https://nominatim.openstreetmap.org/search?format=json&q=${e}&limit=5&addressdetails=1&accept-language=en`);answered=true;
+    if(d.length)hit=best(d.map(i=>({name:i.display_name,lat:+i.lat,lng:+i.lon,country:i.address&&i.address.country||''})),q);}catch(x){}
+  if(!hit)try{const d=await getJSON(`https://photon.komoot.io/api/?q=${e}&limit=5&lang=en`);answered=true;
+    if(d.features&&d.features.length)hit=best(d.features.map(f=>({name:[f.properties.name,f.properties.city,f.properties.country].filter(Boolean).join(', '),lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],country:f.properties.country||''})),q);}catch(x){}
+  if(!hit)throw new Error(answered?`place not found: "${q}"`:'place lookup services unreachable');
+  places.set(key,hit);return hit;
+}
+
+/* ── time zone as on the birth date (before 1906: Local Mean Time) ── */
+function zoneOffsetSec(zone,ms){
+  const p={};new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).formatToParts(new Date(ms)).forEach(x=>p[x.type]=+x.value);
+  return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second)-ms)/1000);
+}
+function resolveOffset(lat,lng,b){
+  const zone=tzlookup(lat,lng),wall=Date.UTC(b.y,b.mo-1,b.d,b.h,b.mi,b.sc);
+  const near=[-864e5,864e5].map(x=>zoneOffsetSec(zone,wall+x));
+  const ok=[...new Set(near)].filter(o=>zoneOffsetSec(zone,wall-o*1000)===o);
+  const off=ok.length?ok[0]:near[0];
+  if(b.y<1906&&off%900!==0)return{off:Math.round(lng*240),note:'LMT from longitude'};
+  return{off,note:ok.length>1?'clock time occurred twice (DST end)':!ok.length?'clock time did not exist (DST start)':''};
+}
+
+/* ── JHora H.MMSS / D.MMSS ── */
+function toHMS(v){const t=Math.round(Math.abs(v)*3600),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(v<0&&t?'-':'')+(h+m/100+s/6000).toFixed(6);}
+function fromHMS(txt){
+  const v=Number(txt);if(String(txt).trim()===''||!isFinite(v))throw new Error(`bad number "${txt}"`);
+  const a=Math.abs(v),w=Math.floor(a+1e-9),f=(a-w)*100,m=Math.floor(f+1e-7),s=Math.max(0,(f-m)*60);
+  if(m>59||s>=60.01)throw new Error(`"${txt}" is not in hours.minutes form (minutes over 59)`);
+  return(v<0?-1:1)*(w+m/60+s/3600);
+}
+function buildJHD(r){
+  const word=t=>t.trim().replace(/\s+/g,'^'),tz=(-r.off/3600).toFixed(6);
+  return[r.mo,r.d,r.y,toHMS(r.h+r.mi/60+r.sc/3600),toHMS(-r.off/3600),toHMS(-r.lon),toHMS(r.lat),'0.000000',tz,tz,0,
+    /^(india|bharat)$/i.test(r.country.trim())?105:0,word(r.city),word(r.country),1,'1013.250000','20.000000',0].join('\r\n')+'\r\n';
+}
+function checkDate(b){
+  const t=new Date(Date.UTC(b.y,b.mo-1,b.d));
+  if(!(b.y>=1000&&b.y<=2999&&b.mo>=1&&b.mo<=12&&t.getUTCDate()===b.d))throw new Error('date is not valid');
+  if(!(b.h>=0&&b.h<=23&&b.mi>=0&&b.mi<=59&&b.sc>=0&&b.sc<=59))throw new Error('time is not valid');
+}
+function parseJhdFile(text,file){
+  const L=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(s=>s.trim());
+  if(L.length<7)throw new Error('one-line or incomplete file (the old v3b generator wrote these, with wrong values): regenerate it from CSV');
+  const n=i=>{const v=Number(L[i]);if(!Number.isInteger(v))throw new Error('not a JHora .jhd file');return v;};
+  const hrs=Math.round(fromHMS(L[3])*3600);
+  const legacy=L.length===18&&/^[01]{9}$/.test(L[17]),txt=i=>legacy?'':(L[i]||'').replace(/\^/g,' ');
+  const r={name:file.replace(/\.jhd$/i,''),mo:n(0),d:n(1),y:n(2),h:Math.floor(hrs/3600),mi:Math.floor(hrs%3600/60),sc:hrs%60,
+    off:Math.round(-fromHMS(L[4])*3600),lon:-fromHMS(L[5]),lat:fromHMS(L[6]),city:txt(12),country:txt(13),note:''};
+  checkDate(r);
+  if(!(Math.abs(r.lat)<=89&&Math.abs(r.lon)<=180&&Math.abs(r.off)<=14*3600))throw new Error('latitude, longitude or zone out of range');
+  return r;
+}
+
+/* ── CSV ── */
+function csvLine(line){const out=[];let cur='',q=false;for(const ch of line){if(ch==='"')q=!q;else if(ch===','&&!q){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out.map(s=>s.trim());}
+function parseCSVRows(text){
+  const L=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(s=>s.trim());
+  if(L.length&&/^"?name"?\s*,/i.test(L[0])&&/year/i.test(L[0]))L.shift();
+  return L.map((line,i)=>({line,row:i+1}));
+}
+async function csvRecord(item){
+  const c=csvLine(item.line);
+  if(c.length!==9)throw new Error(`expected 9 columns, found ${c.length}`);
+  const num=i=>{const v=Number(c[i]);if(c[i]===''||!isFinite(v))throw new Error(`column ${i+1} is not a number`);return v;};
+  const r={name:c[0],y:num(1),mo:num(2),d:num(3),h:num(4),mi:num(5),sc:Math.floor(num(6)),city:c[7],country:c[8]};
+  if(!r.name||!r.city||!r.country)throw new Error('name, city or country missing');
+  if(![r.y,r.mo,r.d,r.h,r.mi].every(Number.isInteger))throw new Error('date and time must be whole numbers');
+  checkDate(r);
+  const p=await findPlace(`${r.city}, ${r.country}`),t=resolveOffset(p.lat,p.lng,r);
+  return Object.assign(r,{lat:p.lat,lon:p.lng,off:t.off,note:t.note,matched:p.name});
+}
+
+/* ── image: compute → load into the chart → render → caller restores ── */
+const META=['m-name','m-date','m-time','m-loc'];
+const snapshot=()=>({data:{...state.data},pts:state.pts,calc:state.calc,panch:state.panch,extras:state.extras,transit:state.transit,meta:META.map(i=>$(i).value)});
+function restore(s){Object.assign(state,{data:s.data,pts:s.pts,calc:s.calc,panch:s.panch,extras:s.extras,transit:s.transit});META.forEach((id,i)=>$(id).value=s.meta[i]);}
+/* Bodies close enough to a sign / nakshatra-pada boundary that JHora may differ */
+function nearEdges(){
+  return PDEFS.filter(p=>state.data[p.key]).filter(p=>{const L=absLongOf(p.key),x=L%(10/3),gap=Math.min(x,10/3-x)*60;return gap<(p.key==='rahu'||p.key==='ketu'?10:3);}).map(p=>p.s);
+}
+async function renderImage(r,scale){
+  const place=[r.city,r.country].filter(Boolean).join(', ')||'Birth place';
+  const text=BirthData.chartText({y:r.y,mo:r.mo,d:r.d,h:r.h,mi:r.mi,sc:r.sc,lat:r.lat,lon:r.lon,tz:r.off/3600,name:place});
+  PDEFS.forEach(p=>state.data[p.key]=null);
+  Object.assign(state.data,parseJhora(text));
+  state.transit=null;state.pts={};state.calc=parseJhoraCalc(text);state.panch=parseJhoraPanchanga(text);refreshExtras();
+  const m=parseJhoraMeta(text);
+  $('m-name').value=r.name;$('m-date').value=m.date||'';$('m-time').value=fmt12h(m.time||'');$('m-loc').value=place;
+  const edges=nearEdges(),cv=await renderDualCanvas(scale);
+  const blob=await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('image could not be created')),'image/png'));
+  return{blob,edges};
+}
+
+/* ── run ── */
+function say(msg,cls){const d=document.createElement('div');d.textContent=msg;if(cls)d.className=cls;$('bx-log').appendChild(d);$('bx-log').scrollTop=1e9;}
+function stemFor(r,i,taken){
+  const style=$('bx-naming').value;
+  let base=tab==='jhd'?r.name:style==='sequential'?'Chart_'+String(i+1).padStart(3,'0'):style==='name_only'?r.name:`${r.name}_${r.y}-${String(r.mo).padStart(2,'0')}-${String(r.d).padStart(2,'0')}`;
+  base=($('bx-prefix').value.trim()+base).replace(/[^\p{L}\p{M}\p{N}_-]/gu,'_');
+  let s=base;for(let n=2;taken.has(s.toLowerCase());n++)s=base+'_'+n;taken.add(s.toLowerCase());return s;
+}
+function sync(){
+  $('bx-run').disabled=running;$('bx-pause').disabled=!running;$('bx-stop').disabled=!running;
+  $('bx-pause').textContent=paused?'Resume':'Pause';$('bx-zip').disabled=running||!zipBlob;
+}
+async function run(){
+  if(running)return;
+  const wantJhd=$('bx-jhd').checked,wantImg=$('bx-img').checked,scale=+$('bx-size').value;
+  const files=[...$('bx-files').files];
+  const items=tab==='csv'?parseCSVRows($('bx-data').value):files;
+  $('bx-log').textContent='';
+  if(!wantJhd&&!wantImg)return say('Tick JHD files, chart images, or both.','err');
+  if(!items.length)return say(tab==='csv'?'Paste rows or choose a CSV file first.':'Choose one or more .jhd files first.','err');
+  if(typeof JSZip!=='function')return say('The ZIP library did not load. Check the connection and reload.','err');
+  if(tab==='csv'&&typeof tzlookup!=='function')return say('The time zone library did not load. Check the connection and reload.','err');
+  if(_demoSnap)setDemo(false);
+  running=true;paused=stopped=false;zipBlob=null;sync();
+  const zip=new JSZip(),taken=new Set(),rows=[['Source','Name','Status','Date','Time','Latitude','Longitude','UTC offset','Matched place','Check in JHora','Note']],saved=snapshot();
+  let done=0,failed=0;
+  try{
+    for(let i=0;i<items.length;i++){
+      while(paused&&!stopped)await sleep(200);
+      if(stopped)break;
+      const src=tab==='csv'?'row '+items[i].row:items[i].name;
+      $('bx-status').textContent=`${i+1} of ${items.length}`;
+      try{
+        const r=tab==='csv'?await csvRecord(items[i]):parseJhdFile(await items[i].text(),items[i].name);
+        const stem=stemFor(r,i,taken);
+        let edges=[];
+        if(wantImg){const im=await renderImage(r,scale);zip.file(`images/${stem}.png`,im.blob);edges=im.edges;}
+        if(wantJhd)zip.file(`jhd/${stem}.jhd`,tab==='csv'?buildJHD(r):items[i]);
+        const a=Math.abs(r.off),off=(r.off<0?'-':'+')+[a/3600,a%3600/60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')+(a%60?':'+String(a%60).padStart(2,'0'):'');
+        const note=[r.note,r.y<1850&&wantImg?'before 1850: positions not checked':''].filter(Boolean).join('; ');
+        rows.push([src,r.name,'OK',`${r.y}-${r.mo}-${r.d}`,`${r.h}:${String(r.mi).padStart(2,'0')}:${String(r.sc).padStart(2,'0')}`,r.lat.toFixed(4),r.lon.toFixed(4),off,r.matched||'from file',edges.join(' '),note]);
+        done++;say(`✓ ${stem} · UTC${off}${r.matched?' · '+r.matched.split(',').slice(0,2).join(','):''}${edges.length?' · check '+edges.join(' '):''}`);
+      }catch(e){console.error(e);failed++;rows.push([src,'','FAILED','','','','','','','',e.message]);say(`✗ ${src}: ${e.message}`,'err');}
+      $('bx-bar').style.width=(i+1)/items.length*100+'%';
+      await sleep(0);
+    }
+    const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+    zip.file('_check_report.csv','\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n'));
+    $('bx-status').textContent='Packing ZIP…';
+    zipBlob=await zip.generateAsync({type:'blob'});
+    zipName=`Astrogaami_batch_${new Date().toISOString().slice(0,10)}_${done}charts.zip`;
+    $('bx-status').textContent=`${stopped?'Stopped':'Done'}: ${done} ready, ${failed} failed`;
+  }catch(e){console.error(e);say('Batch failed: '+e.message,'err');}
+  finally{restore(saved);running=false;paused=false;buildSidebar();renderAll();sync();}
+}
+function setTab(t){
+  if(running)return;tab=t;
+  $('bx-tab-csv').classList.toggle('on',t==='csv');$('bx-tab-jhd').classList.toggle('on',t==='jhd');
+  $('bx-pane-csv').style.display=t==='csv'?'':'none';$('bx-pane-jhd').style.display=t==='jhd'?'':'none';
+  $('bx-naming').disabled=t==='jhd';
+}
+$('btn-batch').addEventListener('click',()=>{$('batchModal').style.display='flex';});
+$('bx-close').addEventListener('click',()=>{stopped=true;$('batchModal').style.display='none';});
+$('bx-tab-csv').addEventListener('click',()=>setTab('csv'));$('bx-tab-jhd').addEventListener('click',()=>setTab('jhd'));
+$('bx-csvfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  if(/\.xlsx?$/i.test(f.name)){say('Save the Excel sheet as CSV first.','err');e.target.value='';return;}
+  $('bx-data').value=await f.text();});
+$('bx-template').addEventListener('click',()=>dlBlob(new Blob(['Name,Birth_Year,Birth_Month,Birth_Day,Birth_Hour,Birth_Minute,Birth_Second,Birth_City,Birth_Country\nSandeep,1982,05,27,23,35,0,Amalapuram,India'],{type:'text/csv'}),'jhd_template.csv'));
+$('bx-run').addEventListener('click',run);
+$('bx-pause').addEventListener('click',()=>{paused=!paused;sync();});
+$('bx-stop').addEventListener('click',()=>{stopped=true;});
+$('bx-zip').addEventListener('click',()=>{if(zipBlob)dlBlob(zipBlob,zipName);});
+sync();
+return{parseJhdFile,toHMS};
+})();
+
 </script>
+<div id="sig" style="position:fixed;right:10px;bottom:4px;z-index:5;font:10px system-ui,sans-serif;color:rgba(60,60,70,.45);pointer-events:none">www.astrogaami.com | astrogaami@gmail.com | +91-8500-74-1729</div>
 </body>
 </html>
