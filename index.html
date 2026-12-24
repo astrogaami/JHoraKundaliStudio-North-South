@@ -258,6 +258,7 @@ header .btn-ghost{background:#F3F4F6;border-color:#E5E7EB;color:#16152A;}
         <button type="button" class="mtab" id="tab-paste">JHora paste</button>
       </div>
       <div class="mbody" id="pane-form">
+        <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><button type="button" class="mcancel" id="bJhdBtn">Open .jhd file</button><span style="font-size:11px;color:#6B7280">fills the details below and makes the chart</span><input type="file" id="bJhdFile" accept=".jhd" hidden></div>
         <label class="bl" for="bPerson">Name (optional)</label><input class="bi" id="bPerson" type="text" placeholder="Native name">
         <div class="bgrid" style="grid-template-columns:1fr 1fr auto">
           <div><label class="bl" for="bDate">Date of birth</label><input class="bi" id="bDate" type="date"></div>
@@ -820,18 +821,17 @@ function fmt12h(t){
   let h12=h%12; if(h12===0)h12=12;
   return `${h12}:${min} ${suffix}`;
 }
-/* Chart cells: sort ASCENDING by degree — lowest degree at the top, highest
-   at the bottom of the cell. Because absolute longitude increases sign by sign
-   around the zodiac, listing each sign low->high makes the planets read as one
-   continuous "garland" (mala) in exact circular sequence as the eye moves from
-   sign to sign (e.g. Ta: Su 0° -> Ke 7° -> Me 21°, then Ge: As 8° -> Ve 12° -> Mo 18° -> Sa 21°). */
+/* Order inside a chart cell, top to bottom, by degree: ascending in R1–R8,
+   descending in R9–R12. Used by both the South and North charts. */
+const DESC_FROM_R=9;
 function planetsInSign(signIdx, data){
   const src=data||state.data;
   const dOf=p=>p.x?state.extras[p.key]:src[p.key];
   const list=PDEFS.filter(p=>src[p.key]&&SIGNS.indexOf(src[p.key].sign)===signIdx);
   // Special points belong to the birth chart only (never the transit chart)
   if(src===state.data&&state.showExtras)EXTRA_DEFS.forEach(p=>{const d=state.extras[p.key];if(d&&SIGNS.indexOf(d.sign)===signIdx)list.push(p);});
-  list.sort((a,b)=>(dOf(a).deg||0)-(dOf(b).deg||0));
+  const dir=signIdx+1>=DESC_FROM_R?-1:1;
+  list.sort((a,b)=>dir*((dOf(a).deg||0)-(dOf(b).deg||0)));
   return list;
 }
 
@@ -1199,15 +1199,6 @@ function buildSouthSVG(data, centerLabel){
       nm.slice(q,q+2).forEach((a2,ai)=>{if(ai)t.appendChild(mk('tspan',{},' '));t.appendChild(mk('tspan',{'data-tip':/^A\d+$/.test(a2)?'Ax':a2},a2));});
       svg.appendChild(t);}}
     const planets=planetsInSign(si,src);const cnt=planets.length;if(!cnt)return;
-    // The fixed South Indian grid traces Aries→Virgo as a forward path (top
-    // row left-to-right, then down the right side) but Libra→Pisces as the
-    // reverse path (bottom row right-to-left, then up the left side). So
-    // "low degree first" only reads intuitively for the first half; for
-    // Libra..Pisces the stack needs to run high→low to stay visually
-    // continuous with the rest of the ring. planetsInSign() already sorts
-    // ascending, so reversing it here gives exactly that, with no separate
-    // sort needed.
-    if(si>=6)planets.reverse();
     const PAD=16;const usableW=CS-PAD*2,usableH=CS-PAD*2;
     let fs=state.degInChart?28:(cnt<=2?50:cnt<=3?44:cnt<=5?36:30);
     for(;fs>=14;fs--){const stackH=cnt*fs*1.18;const maxChars=Math.max(...planets.map(p=>estLabelLen(p,src,icOf(p))));const estW=maxChars*fs*0.58;if(stackH<=usableH&&estW<=usableW)break;}
@@ -2510,6 +2501,22 @@ function restore(s){Object.assign(state,{data:s.data,pts:s.pts,calc:s.calc,panch
 function nearEdges(){
   return PDEFS.filter(p=>state.data[p.key]).filter(p=>{const L=absLongOf(p.key),x=L%(10/3),gap=Math.min(x,10/3-x)*60;return gap<(p.key==='rahu'||p.key==='ketu'?10:3);}).map(p=>p.s);
 }
+/* one .jhd file into the Birth data form, read by the same parser as Batch */
+/* degrees-minutes the way JHora writes a place, e.g. 82E01 */
+function jhPlace(x,p,n){const t=Math.round(Math.abs(x)*60);return Math.floor(t/60)+(x<0?n:p)+String(t%60).padStart(2,'0');}
+$('bJhdBtn').addEventListener('click',()=>$('bJhdFile').click());
+$('bJhdFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const r=parseJhdFile(await f.text(),f.name),two=n=>String(n).padStart(2,'0'),z=r.off/3600,a=Math.abs(r.off);
+    $('bPerson').value=r.name;$('bDate').value=r.y+'-'+two(r.mo)+'-'+two(r.d);$('bTime').value=two(r.h)+':'+two(r.mi)+':'+two(r.sc);
+    $('bName').value=[r.city,r.country].filter(Boolean).join(', ')||'Birth place';$('bRes').innerHTML='';
+    $('bLat').value=r.lat.toFixed(4);$('bLon').value=r.lon.toFixed(4);$('bJh').value=jhPlace(r.lon,'E','W')+' '+jhPlace(r.lat,'N','S');
+    $('bTz').value=a%60?z.toFixed(6):(z<0?'-':'+')+Math.floor(a/3600)+':'+two(a%3600/60);$('bInfo').textContent='';$('bErr').textContent='';
+    generateFromForm();
+  }catch(err){$('bErr').textContent='Could not open '+f.name+': '+err.message;}
+});
+
 async function renderImage(r,scale){
   const place=[r.city,r.country].filter(Boolean).join(', ')||'Birth place';
   const text=BirthData.chartText({y:r.y,mo:r.mo,d:r.d,h:r.h,mi:r.mi,sc:r.sc,lat:r.lat,lon:r.lon,tz:r.off/3600,name:place});
@@ -2616,14 +2623,21 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
 #wb-bar .dot.on{outline:2px solid #1b1a35;outline-offset:2px}
 #wb-bar .gap{width:10px}
 #wb-bar .end{margin-left:auto;display:flex;gap:4px}
-#wb-scroll{flex:1;overflow-y:scroll;overflow-x:hidden;position:relative}
+#wb-scroll{flex:1;overflow-y:scroll;overflow-x:auto;position:relative}
+#wb-zoom{position:absolute;right:24px;bottom:18px;z-index:4;display:flex;gap:2px;background:#fff;border:1px solid #d8d8de;border-radius:9px;padding:3px;box-shadow:0 2px 10px #0001}
+#wb-zoom button{font:600 12px system-ui,sans-serif;border:0;background:transparent;color:#333;border-radius:6px;padding:4px 9px;cursor:pointer}
+#wb-zoom button:hover{background:#f0f0f3}
+#wb-zpc{min-width:48px}
 #wb-sheet{position:relative;width:100%}
 #wb-cols{display:inline-flex;gap:4px;width:156px;align-items:center}
 #wb-size{font:600 11px system-ui,sans-serif;color:#555;min-width:30px;text-align:center}
 #wb-pop{position:absolute;display:none;z-index:3;gap:3px;background:#1b1a35;padding:3px;border-radius:8px;white-space:nowrap}
 #wb-pop button{font:600 12px system-ui,sans-serif;border:0;background:transparent;color:#fff;border-radius:6px;padding:5px 8px;cursor:pointer}
 #wb-pop button:hover{background:#ffffff26}
-#wb-cv{position:sticky;top:0;display:block;touch-action:none}
+#wb-menu{position:fixed;display:none;z-index:5;flex-direction:column;background:#1b1a35;padding:3px;border-radius:8px;box-shadow:0 6px 18px #0003}
+#wb-bar #wb-menu button{border:0;background:transparent;color:#fff;text-align:left;padding:7px 12px}
+#wb-bar #wb-menu button:hover{background:#ffffff26}
+#wb-cv{position:sticky;top:0;left:0;display:block;touch-action:none}
 #wb-text{position:absolute;display:none;z-index:2;border:1px dashed #889;background:transparent;resize:none;outline:none;padding:0;margin:0;font-family:system-ui,sans-serif;font-weight:600;line-height:1.3;white-space:pre;overflow:hidden}
 </style>
 <div id="wb">
@@ -2643,7 +2657,8 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
     <span class="end"><button id="wb-save">↓ Download</button><button id="wb-close" title="Back to the charts. The board is kept">Back to chart</button></span>
     <input type="file" id="wb-file" accept="image/*" multiple hidden>
   </div>
-  <div id="wb-scroll"><div id="wb-sheet"><canvas id="wb-cv"></canvas><textarea id="wb-text" spellcheck="false"></textarea><div id="wb-pop"><button id="wb-edit">✎ Edit text</button><button id="wb-dup" title="Ctrl+D">⧉ Duplicate</button><button id="wb-front">⬆ Front</button><button id="wb-del" title="Delete key">✕ Delete</button></div></div></div>
+  <div id="wb-zoom"><button type="button" data-z="-1" title="Zoom out (Ctrl −)">−</button><button type="button" id="wb-zpc" data-z="0" title="Back to 100% (Ctrl 0)">100%</button><button type="button" data-z="1" title="Zoom in (Ctrl +)">+</button></div>
+  <div id="wb-scroll"><div id="wb-sheet"><canvas id="wb-cv"></canvas><textarea id="wb-text" spellcheck="false"></textarea><div id="wb-pop"><button id="wb-crop">Crop</button><button id="wb-edit">✎ Edit text</button><button id="wb-dup" title="Ctrl+D">⧉ Duplicate</button><button id="wb-front">⬆ Front</button><button id="wb-del" title="Delete key">✕ Delete</button></div></div></div>
 </div>
 <script>
 /* ── Hide birth details ─────────────────────────────────────────────── */
@@ -2668,14 +2683,14 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   /* all sizes and limits in one place */
   const CFG={width:1600,minHeight:900,grow:700,slice:14000,imageShare:.6,maxImagePx:2400,
     colors:['#14141a','#d11d2f','#1d5fd1','#12833b','#e07a00','#8b2bb9'],
-    markers:['#ffe14d','#8ee88e','#ff9ecb','#8fd3ff'],markerH:36,erasers:[8,14,24,40],   /* eraser radius in screen pixels */
+    markers:['#ffe14d','#8ee88e','#ff9ecb','#8fd3ff'],markerH:36,zoomMin:.5,zoomMax:3,zoomStep:1.25,erasers:[8,14,24,40],   /* eraser radius in screen pixels */
     textStep:1.25,textMin:12,textMax:200,imgStep:1.15,
     sizes:[2,3,5,8,12],start:1,hlScale:6,textScale:8,history:60};
   const ALL_SHAPES=['line','arrow','rect','oval','hl'];
   const isLine=i=>i.t==='line'||i.t==='arrow';
   document.querySelector('header .ha').insertAdjacentHTML('beforeend','<button class="btn btn-ghost" id="btn-wb" title="Blank teaching board">▢ Whiteboard</button>');
   const box=el('wb'),sc=el('wb-scroll'),sheet=el('wb-sheet'),cv=el('wb-cv'),ta=el('wb-text'),ctx=cv.getContext('2d');
-  let items=[],hist=[],redo=[],tool='pen',color=CFG.colors[0],marker=CFG.markers[0],size=CFG.start,er=1,ring=null,sel=null,drag=null,editing=null,H=CFG.minHeight,s=1,dirty=false;
+  let items=[],hist=[],redo=[],tool='pen',color=CFG.colors[0],marker=CFG.markers[0],size=CFG.start,zoom=1,cropping=null,er=1,ring=null,sel=null,drag=null,editing=null,H=CFG.minHeight,s=1,dirty=false;
 
   /* ── auto-save: the board lives in this browser until it is cleared ── */
   let db=null,loaded=false,timer=0,unsaved=false,warned=false,lastTop=0;
@@ -2741,23 +2756,58 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   function render(){
     if(!isOpen())return;
     popup();
-    const dpr=window.devicePixelRatio||1,top=sc.scrollTop/s;
+    const dpr=window.devicePixelRatio||1;
     ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
-    ctx.setTransform(s*dpr,0,0,s*dpr,0,-top*s*dpr);
+    ctx.setTransform(s*dpr,0,0,s*dpr,-sc.scrollLeft*dpr,-sc.scrollTop*dpr);
     items.forEach(i=>{if(i!==editing)paint(ctx,i);});
     if(tool==='erase'&&ring){ctx.save();ctx.beginPath();ctx.arc(ring[0],ring[1],CFG.erasers[er]/s,0,7);ctx.fillStyle='rgba(120,120,135,.15)';ctx.fill();ctx.strokeStyle='#555';ctx.lineWidth=1.5/s;ctx.stroke();ctx.restore();}
-    if(sel&&items.includes(sel)){
+    if(cropping){
+      const b=bounds(cropping),c=drag&&drag.mode==='crop'?cropRect(drag):null;ctx.save();ctx.fillStyle='rgba(20,20,35,.45)';
+      if(c){ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.rect(c.x,c.y,c.w,c.h);ctx.fill('evenodd');ctx.strokeStyle='#fff';ctx.lineWidth=2/s;ctx.strokeRect(c.x,c.y,c.w,c.h);}else ctx.fillRect(b.x,b.y,b.w,b.h);
+      ctx.restore();
+    }else if(sel&&items.includes(sel)){
       const b=bounds(sel);ctx.save();ctx.strokeStyle='#2563eb';ctx.lineWidth=1.5/s;ctx.setLineDash([6/s,4/s]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);ctx.fillStyle='#fff';
       handles(sel).forEach(([x,y])=>{ctx.fillRect(x-6/s,y-6/s,12/s,12/s);ctx.strokeRect(x-6/s,y-6/s,12/s,12/s);});ctx.restore();
     }
   }
+  /* the dragged area, kept inside the picture */
+  function cropRect(d){
+    const b=bounds(cropping),cx=v=>Math.max(b.x,Math.min(b.x+b.w,v)),cy=v=>Math.max(b.y,Math.min(b.y+b.h,v));
+    const x1=cx(Math.min(d.a[0],d.b[0])),x2=cx(Math.max(d.a[0],d.b[0])),y1=cy(Math.min(d.a[1],d.b[1])),y2=cy(Math.max(d.a[1],d.b[1]));
+    return{x:x1,y:y1,w:x2-x1,h:y2-y1};
+  }
+  function applyCrop(item,r){
+    if(r.w<10||r.h<10)return;
+    const kx=item.img.width/item.w,ky=item.img.height/item.h,c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(r.w*kx));c.height=Math.max(1,Math.round(r.h*ky));
+    c.getContext('2d').drawImage(item.img,(r.x-item.x)*kx,(r.y-item.y)*ky,r.w*kx,r.h*ky,0,0,c.width,c.height);
+    c.toBlob(blob=>{
+      const img=new Image();img.onload=()=>{const at=items.indexOf(item);if(at<0)return;push();sel=items[at]={...item,...r,img,blob};refresh();};
+      img.src=URL.createObjectURL(blob);
+    },'image/png');
+  }
+  /* board width: the page, or wider if something was placed further right */
+  const span=()=>Math.ceil(items.reduce((m,i)=>{const b=bounds(i);return Math.max(m,b.x+b.w+40);},CFG.width));
+  function setZoom(z,cx,cy){
+    z=Math.max(CFG.zoomMin,Math.min(CFG.zoomMax,z));if(Math.abs(z-1)<.02)z=1;
+    commitText();
+    if(cx===undefined){cx=sc.clientWidth/2;cy=sc.clientHeight/2;}
+    const x=(sc.scrollLeft+cx)/s,y=(sc.scrollTop+cy)/s;
+    zoom=z;layout();sc.scrollLeft=x*s-cx;sc.scrollTop=y*s-cy;render();
+  }
+  el('wb-zoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();const d=+b.dataset.z;setZoom(d?zoom*Math.pow(CFG.zoomStep,d):1);});
+  sc.addEventListener('wheel',e=>{
+    if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();
+    const r=cv.getBoundingClientRect();setZoom(zoom*Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.002),e.clientX-r.left,e.clientY-r.top);
+  },{passive:false});
   function layout(){
     if(!isOpen())return;
     const dpr=window.devicePixelRatio||1,w=sc.clientWidth,h=sc.clientHeight;
-    s=w/CFG.width;
+    s=w/CFG.width*zoom;
     H=Math.max(H,CFG.minHeight,h/s,bottom()+CFG.grow);
     cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
-    sheet.style.height=H*s+'px';render();
+    sheet.style.height=H*s+'px';sheet.style.width=span()*s>w+1?span()*s+'px':'100%';
+    el('wb-zpc').textContent=Math.round(zoom*100)+'%';render();
   }
   /* the board keeps getting longer as you scroll or draw near its end */
   function extend(){
@@ -2774,15 +2824,15 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   }
   function popup(){
     const m=el('wb-pop');
-    if(!sel||!items.includes(sel)||(drag&&drag.mode!=='pan')){m.style.display='none';return;}
-    el('wb-edit').style.display=sel.t==='text'?'':'none';m.style.display='flex';
+    if(cropping||!sel||!items.includes(sel)||(drag&&drag.mode!=='pan')){m.style.display='none';return;}
+    el('wb-edit').style.display=sel.t==='text'?'':'none';el('wb-crop').style.display=sel.t==='img'?'':'none';m.style.display='flex';
     const b=bounds(sel),above=b.y*s-44;
-    m.style.left=Math.max(4,Math.min(b.x*s,sc.clientWidth-m.offsetWidth-4))+'px';
+    m.style.left=Math.max(sc.scrollLeft+4,Math.min(b.x*s,sc.scrollLeft+sc.clientWidth-m.offsetWidth-4))+'px';
     const below=(b.y+b.h)*s+12;
     m.style.top=(above>sc.scrollTop?above:below<sc.scrollTop+sc.clientHeight-40?below:sc.scrollTop+8)+'px';
   }
   const refresh=()=>{extend();syncUI();render();scheduleSave();};
-  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/s,(e.clientY-r.top+sc.scrollTop)/s];};
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left+sc.scrollLeft)/s,(e.clientY-r.top+sc.scrollTop)/s];};
 
   function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
   function hit(p){
@@ -2835,8 +2885,9 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
     if(editing){commitText();return;}
     cv.setPointerCapture(e.pointerId);const p=pos(e),lw=CFG.sizes[size];
     const k=tool!=='erase'?handleAt(p):-1;
-    if(k>=0)drag={mode:'size',k,from:bounds(sel),orig:{...sel},before:snap()};
-    else if(tool==='select'){sel=hit(p);drag=sel?{mode:'move',last:p,before:snap()}:{mode:'pan',y:e.clientY,top:sc.scrollTop};}
+    if(cropping)drag={mode:'crop',a:p,b:p};
+    else if(k>=0)drag={mode:'size',k,from:bounds(sel),orig:{...sel},before:snap()};
+    else if(tool==='select'){sel=hit(p);drag=sel?{mode:'move',last:p,before:snap()}:{mode:'pan',x:e.clientX,y:e.clientY,left:sc.scrollLeft,top:sc.scrollTop};}
     else if(tool==='erase'){drag={mode:'erase',before:snap(),done:false,last:p};erase(p);}
     else if(sel&&tool!=='pen'&&tool!=='hl'&&hit(p)===sel)drag={mode:'move',last:p,before:snap()};
     else if(tool==='text'){
@@ -2889,15 +2940,17 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   cv.addEventListener('pointermove',e=>{
     if(tool==='erase'){ring=pos(e);if(!drag)render();}
     if(!drag)return;const p=pos(e);
-    if(drag.mode==='draw'){const i=drag.i;if(i.pts)i.pts.push(p);else{i.w=p[0]-i.x;i.h=p[1]-i.y;}}
+    if(drag.mode==='crop')drag.b=p;
+    else if(drag.mode==='draw'){const i=drag.i;if(i.pts)i.pts.push(p);else{i.w=p[0]-i.x;i.h=p[1]-i.y;}}
     else if(drag.mode==='move'){const dx=p[0]-drag.last[0],dy=p[1]-drag.last[1];if(!drag.moved){hist.push(drag.before);redo=[];dirty=drag.moved=true;}move(sel,dx,dy);drag.last=p;}
     else if(drag.mode==='size'){if(!drag.moved){hist.push(drag.before);redo=[];dirty=drag.moved=true;}resize(sel,drag.from,drag.orig,drag.k,p);}
     else if(drag.mode==='erase')eraseTo(p);
-    else sc.scrollTop=drag.top+drag.y-e.clientY;
+    else{sc.scrollLeft=drag.left+drag.x-e.clientX;sc.scrollTop=drag.top+drag.y-e.clientY;}
     render();
   });
   const end=()=>{
     if(!drag)return;const i=drag.i;
+    if(drag.mode==='crop'){const item=cropping,r=cropRect(drag);cropping=null;drag=null;refresh();applyCrop(item,r);return;}
     if(i){
       /* a mostly sideways swipe of the marker gives a neat band over one line of text */
       if(i.t==='hl'){
@@ -2915,26 +2968,26 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   sc.addEventListener('scroll',()=>{extend();render();});
 
   /* ── pictures ── */
-  function place(img,blob){
-    let w=Math.min(img.width,CFG.width*CFG.imageShare),h=img.height*w/img.width;
+  function place(img,blob,share){
+    let w=Math.min(img.width,CFG.width*(share||CFG.imageShare)),h=img.height*w/img.width;
     /* lands in view, below anything already there, so it never covers your notes */
     const top=sc.scrollTop/s+20,under=items.reduce((m,i)=>{const b=bounds(i);return b.y+b.h>top?Math.max(m,b.y+b.h+20):m;},top);
-    push();const i={t:'img',img,blob,x:40,y:under,w,h,c:color,lw:1};items.push(i);sel=i;tool='select';
+    push();const i={t:'img',img,blob,x:sc.scrollLeft/s+40,y:under,w,h,c:color,lw:1};items.push(i);sel=i;tool='select';
     extend();if(under>(sc.scrollTop+sc.clientHeight*.7)/s)sc.scrollTop=(under-20)*s;refresh();
   }
-  function addImage(blob){
+  function addImage(blob,share){
     const url=URL.createObjectURL(blob),img=new Image();
     img.onload=()=>{
       /* very large screenshots are scaled down once to keep the board quick */
       const k=Math.min(1,CFG.maxImagePx/Math.max(img.width,img.height));
-      if(k===1){place(img,blob);return;}
-      const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(addImage,'image/png');
+      if(k===1){place(img,blob,share);return;}
+      const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>addImage(b,share),'image/png');
     };
     img.onerror=()=>showToast('That file is not a picture this browser can read');img.src=url;
   }
-  const addFiles=list=>[...list].filter(f=>f&&f.type.startsWith('image/')).forEach(addImage);
+  const addFiles=list=>[...list].filter(f=>f&&f.type.startsWith('image/')).forEach(f=>addImage(f));
   document.addEventListener('paste',e=>{
-    if(!isOpen()||editing)return;
+    if(!isOpen()||editing||el('infoModal').style.display==='flex')return;
     const files=[...e.clipboardData.items].filter(i=>i.kind==='file').map(i=>i.getAsFile());
     if(files.length){e.preventDefault();addFiles(files);}
   });
@@ -2942,10 +2995,30 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   box.addEventListener('drop',e=>{e.preventDefault();addFiles(e.dataTransfer.files);});
   el('wb-img').addEventListener('click',()=>el('wb-file').click());
   el('wb-file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value='';});
-  el('wb-chart').addEventListener('click',async()=>{
+  /* two ways to bring the current chart over: the bare charts, or the full Dual sheet */
+  el('wb-chart').insertAdjacentHTML('afterend','<span id="wb-menu"><button type="button" data-chart="only">Charts only</button><button type="button" data-chart="full">With details</button></span>');
+  async function chartsOnly(){
+    const N=1000,GAP=44,pair=state.swap?['other','birth']:['birth','other'],c=document.createElement('canvas');
+    c.width=N*2+GAP;c.height=N;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+    for(const[k,which]of pair.entries())g.drawImage(await createImageBitmap(await svgToPNGBlob(svgToStr(buildChart(which)),N,N)),k*(N+GAP),0,N,N);
+    return c;
+  }
+  const menu=el('wb-menu'),showMenu=on=>{
+    const r=el('wb-chart').getBoundingClientRect();menu.style.display=on?'flex':'none';
+    if(on){menu.style.left=r.left+'px';menu.style.top=r.bottom+4+'px';}
+  };
+  el('wb-chart').addEventListener('click',e=>{
     if(!Object.values(state.data).some(Boolean)){showToast('Make a chart first');return;}
-    try{(await renderDualCanvas(1)).toBlob(addImage,'image/png');}catch(e){console.error(e);showToast('Could not add the chart');}
+    showMenu(menu.style.display!=='flex');
   });
+  menu.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-chart]');if(!b)return;e.stopPropagation();showMenu(false);
+    try{
+      const only=b.dataset.chart==='only',c=only?await chartsOnly():await renderDualCanvas(1);
+      c.toBlob(x=>addImage(x,only?.95:0),'image/png');
+    }catch(err){console.error(err);showToast('Could not add the chart');}
+  });
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#wb-menu,#wb-chart'))showMenu(false);},true);
 
   /* ── buttons ── */
   function swatches(){
@@ -2983,7 +3056,7 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
     if(b&&(b.dataset.c||b.id==='wb-thin'||b.id==='wb-thick'))e.preventDefault();else commitText();   // keep typing while restyling
   });
   el('wb-bar').addEventListener('click',e=>{
-    const b=e.target.closest('button');if(!b)return;b.blur();
+    const b=e.target.closest('button');if(!b)return;b.blur();cropping=null;
     if(b.dataset.t){tool=b.dataset.t;sel=null;}
     else if(b.id==='wb-thin'||b.id==='wb-thick'){stepSize(b.id==='wb-thin'?-1:1);if(editing){syncUI();return;}}
     else if(b.dataset.c)setColor(b.dataset.c);
@@ -2996,19 +3069,21 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   el('wb-pop').addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b||!sel)return;
     if(b.id==='wb-edit'){editText(sel,false);syncUI();return;}
+    if(b.id==='wb-crop'){cropping=sel;render();showToast('Drag over the part to keep. Esc cancels');return;}
     if(b.id==='wb-dup')dup();else if(b.id==='wb-del')del();else{push();items.splice(items.indexOf(sel),1);items.push(sel);}
     refresh();
   });
   /* while the board is open, keys stay here and do not reach the chart behind it */
   window.addEventListener('keydown',e=>{
-    if(!isOpen())return;e.stopPropagation();
+    const g=el('infoModal');if(!isOpen()||(g&&g.style.display==='flex'))return;e.stopPropagation();
     if(editing){if(e.key==='Escape'){e.preventDefault();ta.blur();}return;}
     const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
     if(mod&&k==='z'){e.preventDefault();e.shiftKey?redoIt():undo();}
     else if(mod&&k==='y'){e.preventDefault();redoIt();}
+    else if(mod&&(k==='='||k==='+'||k==='-'||k==='0')){e.preventDefault();setZoom(k==='0'?1:zoom*Math.pow(CFG.zoomStep,k==='-'?-1:1));return;}
     else if(mod&&k==='d'){e.preventDefault();dup();}
     else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del();}
-    else if(e.key==='Escape')sel=null;
+    else if(e.key==='Escape'){if(cropping)cropping=null;else sel=null;}
     else return;
     refresh();
   },true);
@@ -3019,7 +3094,7 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
     const total=Math.ceil(bottom()+40),n=Math.ceil(total/CFG.slice),d=new Date(),p=x=>String(x).padStart(2,'0');
     const stamp=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes());
     for(let k=0;k<n;k++){
-      const c=document.createElement('canvas');c.width=CFG.width;c.height=Math.min(CFG.slice,total-k*CFG.slice);
+      const c=document.createElement('canvas');c.width=span();c.height=Math.min(CFG.slice,total-k*CFG.slice);
       const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.translate(0,-k*CFG.slice);
       items.forEach(i=>paint(g,i));
       const blob=await new Promise(r=>c.toBlob(r,'image/png'));
@@ -3061,7 +3136,7 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
     copy:'M9 9h11v11H9zM5 15H4V4h11v1',stack:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
     sliders:'M4 7h9M17 7h3M4 17h3M11 17h9M13 5v4h4V5zM7 15v4h4v-4z',person:'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21a8 8 0 0 1 16 0',
     orbit:'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 12a10 4.5 0 1 0 20 0a10 4.5 0 1 0-20 0',
-    board:'M3 4h18v13H3zM8 21l4-4 4 4',list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'
+    board:'M3 4h18v13H3zM8 21l4-4 4 4',crop:'M7 3v14h14M3 7h14v14',open:'M3 6h6l2 3h10v10H3z',list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'
   };
   const svg=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+P[n]+'"/></svg>';
   /* [selector, icon, label] — an empty label gives an icon-only button with its tooltip */
@@ -3073,7 +3148,7 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
     ['#wb [data-t=select]','select',''],['#wb [data-t=pen]','pen',''],['#wb [data-t=hl]','hl',''],['#wb [data-t=line]','line',''],['#wb [data-t=arrow]','arrow',''],
     ['#wb [data-t=rect]','rect',''],['#wb [data-t=oval]','oval',''],['#wb [data-t=text]','text',''],['#wb [data-t=erase]','erase',''],
     ['#wb-img','image','Image'],['#wb-chart','chart','Chart'],['#wb-undo','undo',''],['#wb-redo','redo',''],['#wb-clear','trash','Clear'],['#wb-save','down','Download'],['#wb-close','back','Back to chart'],
-    ['#wb-edit','pen','Edit text'],['#wb-dup','copy','Duplicate'],['#wb-front','up','Front'],['#wb-del','trash','Delete']
+    ['#wb-crop','crop','Crop'],['#wb-edit','pen','Edit text'],['#wb-dup','copy','Duplicate'],['#wb-front','up','Front'],['#wb-del','trash','Delete']
   ];
   const NAMES={'data-t=select':'Move and resize','data-t=pen':'Pen','data-t=hl':'Highlighter','data-t=line':'Line','data-t=arrow':'Arrow','data-t=rect':'Box','data-t=oval':'Circle','data-t=text':'Text','#t-undo':'Undo','#t-redo':'Redo','#wb-undo':'Undo (Ctrl+Z)','#wb-redo':'Redo (Ctrl+Y)'};
   const put=(b,n,label)=>b.innerHTML=svg(n)+(label?'<span>'+label+'</span>':'');
@@ -3083,6 +3158,57 @@ body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #b
   });
   const pos=el('tog-pos'),deco=()=>put(pos,'list',state.showPos?'Hide positions':'Show positions');
   if(pos){pos.addEventListener('click',deco);deco();}
+})();
+</script>
+<!-- ═══ WHAT THIS TOOL CAN DO ═══ -->
+<style>
+aside{width:200px}
+.aside-inner{overflow-x:hidden;scrollbar-width:thin;scrollbar-color:transparent transparent}
+aside:hover .aside-inner{scrollbar-color:#cfccc6 transparent}
+.aside-inner .tb{min-width:0}
+#teach [data-tool]{padding-left:0;padding-right:0}
+#teach [data-tool] .ic{width:11px;height:11px}
+#teach [data-tool] .ic+span{margin-left:2px}
+@media(max-height:760px){aside .instr{display:none}}
+.btn-i,#wb-bar .btn-i{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #cbd0d8;background:transparent;color:#8a90a0;font:italic 600 12px Georgia,serif;cursor:pointer;flex:none;align-self:center}
+.btn-i:hover,#wb-bar .btn-i:hover{color:#222;border-color:#8a90a0}
+#infoModal{z-index:950}
+#infoModal .mbox{max-width:760px;max-height:92vh;display:flex;flex-direction:column}
+#info-body{overflow-y:auto;scrollbar-width:thin;padding:6px 18px 18px;columns:2 300px;column-gap:28px;font-size:12px;line-height:1.55;color:#2b2a3d}
+#info-body section{break-inside:avoid;margin-top:12px}
+#info-body h4{font-size:12px;margin:0 0 3px;color:#B8052B}
+#info-body ul{margin:0;padding-left:15px}
+</style>
+<div class="moverlay" id="infoModal" style="display:none">
+  <div class="mbox" role="dialog" aria-labelledby="info-title">
+    <div class="mhead"><div><div class="mt" id="info-title">What you can do here</div><div class="ms">astrogaami Dual Chart, a quick guide</div></div><button class="mcls" id="info-x" aria-label="Close">✕</button></div>
+    <div id="info-body"></div>
+  </div>
+</div>
+<script>
+(()=>{
+  /* the whole guide is this list: edit a line here when a feature changes */
+  const GUIDE=[
+    ['Make a chart',['Birth data: enter date, time and place, then Generate chart','Or open a .jhd file in Birth data, or paste a chart copied from Jagannatha Hora','Or click a planet on the left, then a sign, and type its degree','Transit: add a transit chart by entering date and place, or by pasting it']],
+    ['Look and settings',['South and North charts side by side; Swap changes their order','Chart colours, °Deg, Star Lord and Footer are above the charts','Settings: Jaimini karakas, Bhadhaka, Dagdha rashi, Gulika, Panchanga, sign numbers, Arudhas, Demo mode']],
+    ['Save and share',['Dual PNG: both charts with details in one image','S·PNG and N·PNG: one chart at a time','Copy: copies the chart data as text']],
+    ['Many charts at once (Batch)',['Use CSV rows or many .jhd files','Get a ZIP with JHD files, chart images or both','The check report lists failed rows and, with images, placements to verify in JHora']],
+    ['Teach on the chart',['Arrows, text, freehand, circles and squares, with undo','Number the arrows to show a sequence','Export worksheet saves the charts with your drawings']],
+    ['Teach privately',['Hide birth details removes name, date, time and place from the screen and images','Transit dates still show']],
+    ['Whiteboard',['Pen, highlighter, lines, arrows, shapes, text and eraser','Paste screenshots with Ctrl+V, or drag pictures in','Move: select anything to drag, resize, duplicate or delete; pictures can also be cropped','Chart: put the current chart on the board, either charts only or with details','Zoom with the − and + buttons at the bottom right','The board grows as you scroll; Download saves it as an image']],
+    ['Shortcuts on the whiteboard',['Ctrl+Z undo, Ctrl+Y redo (Cmd on Mac)','Ctrl+D duplicate, Delete removes the selection','Ctrl + and Ctrl − zoom, Ctrl 0 returns to 100%; Ctrl with the mouse wheel also zooms','Esc clears the selection']],
+    ['Good to know',['Chart positions are computed by this tool (Lahiri); check close cases in JHora','The whiteboard is saved in this browser only. Download to keep a copy, and Clear it on a shared computer','Place search needs the internet']]
+  ];
+  el('info-body').innerHTML=GUIDE.map(([h,l])=>'<section><h4>'+h+'</h4><ul>'+l.map(x=>'<li>'+x+'</li>').join('')+'</ul></section>').join('');
+  const m=el('infoModal'),show=on=>m.style.display=on?'flex':'none',isOpen=()=>m.style.display==='flex';
+  const button='<button type="button" class="btn-i" title="What you can do here" aria-label="What you can do here">i</button>';
+  document.querySelector('header .ha').insertAdjacentHTML('beforeend',button);
+  el('wb-close').insertAdjacentHTML('afterend',button);
+  document.querySelectorAll('.btn-i').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();b.blur();show(true);}));
+  el('info-x').addEventListener('click',()=>show(false));
+  m.addEventListener('click',e=>{if(e.target===m)show(false);});
+  /* keys stay with the guide while it is open, so nothing behind it changes */
+  window.addEventListener('keydown',e=>{if(!isOpen())return;e.stopImmediatePropagation();if(e.key==='Escape')show(false);},true);
 })();
 </script>
 </body>
