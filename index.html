@@ -1489,16 +1489,16 @@ function updateTransitBadge(){
   el('stylesw').style.display=hasTransit()?'flex':'none';
   document.querySelector('main').classList.toggle('has-sw',hasTransit());
   document.querySelectorAll('#stylesw button').forEach(b=>b.classList.toggle('on',b.dataset.style===state.chartStyle));
-  el('btn-es-png').textContent=hasTransit()?'B·PNG':'S·PNG';
+  (el('btn-es-png').querySelector('span')||el('btn-es-png')).textContent=hasTransit()?'B·PNG':'S·PNG';
   el('btn-es-png').title=hasTransit()?'Export birth chart':'Export South Indian chart';
   if(state.transit&&state.transit.data){
     badge.style.display='flex';
     el('m-tr-date').value=state.transit.date||'Transit';
-    el('btn-en-png').textContent='T·PNG';
+    (el('btn-en-png').querySelector('span')||el('btn-en-png')).textContent='T·PNG';
     el('btn-en-png').title='Export transit chart';
   }else{
     badge.style.display='none';
-    el('btn-en-png').textContent='N·PNG';
+    (el('btn-en-png').querySelector('span')||el('btn-en-png')).textContent='N·PNG';
     el('btn-en-png').title='Export North Indian chart';
   }
 }
@@ -1539,9 +1539,11 @@ function wrapText(mc,text,fs,bold,maxW){
 /* Name + birth details, wrapped to fit the narrow sidebar column instead of
    a full-width row — this is what lets the single-chart export skip a
    separate header band entirely (no extra image height). */
+/* birth detail for anything exported: blank while hidden */
+const bv=id=>state.hideBirth?'':v(id);
 function buildSideHeaderSVG(w){
   const P=PAL();
-  const name=v('m-name')||'Chart',date=v('m-date'),time=v('m-time'),loc=v('m-loc');
+  const name=bv('m-name')||'Chart',date=bv('m-date'),time=bv('m-time'),loc=bv('m-loc');
   const sub=[date,fmt12h(time),loc].filter(Boolean).join('  ·  ');
   const PADX=10,maxW=w-PADX*2;
   const mc=document.createElement('canvas').getContext('2d');
@@ -1584,7 +1586,7 @@ async function exportPNG(which){
     const rightTotalH=sideHeadH+(sideStr?SIDE_GAP+sideH:0);
     const legend=buildLegendSVG(CHART+GAP+sideW);
     const H=PAD+Math.max(CHART,rightTotalH)+(legend?legend.h+6:0)+FOOT_H+PAD;
-    const name=v('m-name'),dv=v('m-div')||'D1';
+    const name=bv('m-name'),dv=v('m-div')||'D1';
 
     let footStr=null;
     if(state.footer){
@@ -1631,7 +1633,7 @@ async function exportPNG(which){
 async function renderDualCanvas(scale){
     try{await document.fonts.load("800 50px 'Baloo 2'",'गंastrogaami');}catch(e){}
     const CHART=1000;const PAD=44,GAP=44,FOOT_H=state.footer?40:0;
-    const panLine=state.showPanch?panchangaLine(CHART*2+GAP):'';
+    const panLine=state.showPanch&&!state.hideBirth?panchangaLine(CHART*2+GAP):'';
     const META_H=panLine?122:88;
     const P=PAL();
     const tableW=CHART*2+GAP;
@@ -1641,7 +1643,7 @@ async function renderDualCanvas(scale){
     const legend=buildLegendSVG(tableW);
     const W=tableW+PAD*2;
     const H=PAD+META_H+CHART+(tableH?tableH+14:0)+(legend?legend.h+6:0)+FOOT_H+PAD;
-    const name=v('m-name'),dv=v('m-div')||'D1',date=v('m-date'),time=v('m-time'),loc=v('m-loc');
+    const name=bv('m-name'),dv=v('m-div')||'D1',date=bv('m-date'),time=bv('m-time'),loc=bv('m-loc');
 
     // Single-line header (crisp SVG, left-indented): name + birth details on
     // one row, same font size — only the name is bold.
@@ -1707,7 +1709,7 @@ async function renderDualCanvas(scale){
 async function exportDualPNG(){
   showToast('Rendering…');
   try{
-    const cv=await renderDualCanvas(2),name=v('m-name'),dv=v('m-div')||'D1';
+    const cv=await renderDualCanvas(2),name=bv('m-name'),dv=v('m-div')||'D1';
     cv.toBlob(b=>{if(!b){showToast('Export failed');return;}dlBlob(b,`${name||'Chart'}_${dv}_${Date.now()}.png`);showToast('Dual PNG exported ✓');},'image/png');
   }catch(e){console.error(e);showToast('Export failed');}
 }
@@ -2148,7 +2150,7 @@ async function exportSheet(){
     const cv=document.createElement('canvas');cv.width=(W+PAD*2)*SC;cv.height=(HEAD+H+(table?tDraw+12:0)+PAD*2)*SC;
     const c=cv.getContext('2d');c.scale(SC,SC);c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
     c.textBaseline='middle';c.fillStyle=PAL().text;
-    const name=v('m-name')||'Chart',sub=[v('m-date'),fmt12h(v('m-time')),v('m-loc'),state.transit&&state.transit.date?'Tr '+state.transit.date:''].filter(Boolean).join('  ·  ');
+    const name=bv('m-name')||'Chart',sub=[bv('m-date'),fmt12h(bv('m-time')),bv('m-loc'),state.transit&&state.transit.date?'Tr '+state.transit.date:''].filter(Boolean).join('  ·  ');
     c.font='800 20px '+F;c.fillText(name,PAD,PAD+16);const nw=c.measureText(name).width;c.font='400 16px '+F;c.fillText(sub,PAD+nw+18,PAD+16);
     const ox=PAD-x0,oy=PAD+HEAD-y0;
     for(const[panel,which]of[['panel-south','birth'],['panel-north','other']]){
@@ -2194,7 +2196,7 @@ el('teach').addEventListener('click',e=>{
   else if(b.id==='t-fill'){fill=fill===''?'#ffffff':fill==='#ffffff'?'#fff3b0':'';if(n){push();n.fill=fill;redrawKeep();}}
   else if(b.id==='t-export'){exportSheet();return;}
   else if(b.id==='t-num'){numbered=!numbered;drawArrows();}
-  else if(b.id==='t-smaller'||b.id==='t-bigger'){const d=b.id==='t-bigger'?2:-2;size=Math.max(10,Math.min(48,size+d));if(n){push();n.fs=size;redrawKeep();}}
+  else if(b.id==='t-smaller'||b.id==='t-bigger'){const d=b.id==='t-bigger'?2:-2;size=Math.max(10,Math.min(48,((n&&n.fs)||size)+d));if(n){push();n.fs=size;redrawKeep();}}
   else if(b.id==='t-undo')undo();else if(b.id==='t-redo')redoIt();else if(b.id==='t-clear')clear();
   sync();
 });
@@ -2376,6 +2378,7 @@ function applyChartText(txt){
 el('bparse').addEventListener('click',()=>applyChartText(el('jtin').value));
 el('btn-es-png').addEventListener('click',()=>exportPNG('south'));
 el('btn-copy-jhora').addEventListener('click',()=>{
+  if(state.hideBirth){showToast('Birth details are hidden. Show them to copy');return;}
   const raw=state.rawJhora||'';
   if(!raw.trim()){showToast('No JHora data yet — import a chart first');return;}
   const ok=()=>showToast('JHora data copied to clipboard ✓');
@@ -2515,7 +2518,8 @@ async function renderImage(r,scale){
   state.transit=null;state.pts={};state.calc=parseJhoraCalc(text);state.panch=parseJhoraPanchanga(text);refreshExtras();
   const m=parseJhoraMeta(text);
   $('m-name').value=r.name;$('m-date').value=m.date||'';$('m-time').value=fmt12h(m.time||'');$('m-loc').value=place;
-  const edges=nearEdges(),cv=await renderDualCanvas(scale);
+  const edges=nearEdges(),hidden=state.hideBirth;state.hideBirth=false;
+  let cv;try{cv=await renderDualCanvas(scale);}finally{state.hideBirth=hidden;}
   const blob=await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('image could not be created')),'image/png'));
   return{blob,edges};
 }
@@ -2598,5 +2602,488 @@ return{parseJhdFile,toHMS};
 
 </script>
 <div id="sig" style="position:fixed;right:10px;bottom:4px;z-index:5;font:10px system-ui,sans-serif;color:rgba(60,60,70,.45);pointer-events:none">www.astrogaami.com | astrogaami@gmail.com | +91-8500-74-1729</div>
+<!-- ═══ WHITEBOARD ═══ -->
+<style>
+body.hidebirth .metabar .mf,body.hidebirth .metabar .mf+.msep{display:none}
+body.hidebirth #pane-form .bi:not(:focus),body.hidebirth #bRes,body.hidebirth #bInfo,body.hidebirth #jtin:not(:focus){filter:blur(7px)}
+#wb{position:fixed;inset:0;z-index:900;background:#fff;display:none;flex-direction:column;font-family:system-ui,sans-serif}
+#wb.open{display:flex}
+#wb-bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;border-bottom:1px solid #e2e2e6;background:#fafafa}
+#wb-bar button{font:600 12px system-ui,sans-serif;border:1px solid #d8d8de;background:#fff;color:#222;border-radius:7px;padding:5px 9px;cursor:pointer}
+#wb-bar button.on{background:#1b1a35;color:#fff;border-color:#1b1a35}
+#wb-bar button:disabled{opacity:.4;cursor:default}
+#wb-bar .dot{width:22px;height:22px;padding:0;border-radius:50%}
+#wb-bar .dot.on{outline:2px solid #1b1a35;outline-offset:2px}
+#wb-bar .gap{width:10px}
+#wb-bar .end{margin-left:auto;display:flex;gap:4px}
+#wb-scroll{flex:1;overflow-y:scroll;overflow-x:hidden;position:relative}
+#wb-sheet{position:relative;width:100%}
+#wb-cols{display:inline-flex;gap:4px;width:156px;align-items:center}
+#wb-size{font:600 11px system-ui,sans-serif;color:#555;min-width:30px;text-align:center}
+#wb-pop{position:absolute;display:none;z-index:3;gap:3px;background:#1b1a35;padding:3px;border-radius:8px;white-space:nowrap}
+#wb-pop button{font:600 12px system-ui,sans-serif;border:0;background:transparent;color:#fff;border-radius:6px;padding:5px 8px;cursor:pointer}
+#wb-pop button:hover{background:#ffffff26}
+#wb-cv{position:sticky;top:0;display:block;touch-action:none}
+#wb-text{position:absolute;display:none;z-index:2;border:1px dashed #889;background:transparent;resize:none;outline:none;padding:0;margin:0;font-family:system-ui,sans-serif;font-weight:600;line-height:1.3;white-space:pre;overflow:hidden}
+</style>
+<div id="wb">
+  <div id="wb-bar">
+    <button data-t="select" title="Move and resize. Drag empty space to scroll">↖ Move</button>
+    <button data-t="pen">✎ Pen</button><button data-t="hl">▍Highlight</button>
+    <button data-t="line">╱ Line</button><button data-t="arrow">↗ Arrow</button>
+    <button data-t="rect">□ Box</button><button data-t="oval">◯ Circle</button>
+    <button data-t="text">T Text</button><button data-t="erase" title="Rubs out only what is inside the ring. A− and A+ change the ring size. Pictures are not erased: select one and press Delete">⌫ Eraser</button>
+    <span class="gap"></span><span id="wb-cols"></span>
+    <button id="wb-thin" title="Smaller: text, line thickness or picture">A−</button><span id="wb-size" title="Text size or line thickness"></span><button id="wb-thick" title="Bigger: text, line thickness or picture">A+</button>
+    <span class="gap"></span>
+    <button id="wb-img" title="Insert a picture file. You can also press Ctrl+V or drag a picture in">🖼 Image</button>
+    <button id="wb-chart" title="Put the current Dual chart on the board">＋ Chart</button>
+    <button id="wb-undo" title="Ctrl+Z">↶</button><button id="wb-redo" title="Ctrl+Y">↷</button>
+    <button id="wb-clear">Clear</button>
+    <span class="end"><button id="wb-save">↓ Download</button><button id="wb-close" title="Back to the charts. The board is kept">Back to chart</button></span>
+    <input type="file" id="wb-file" accept="image/*" multiple hidden>
+  </div>
+  <div id="wb-scroll"><div id="wb-sheet"><canvas id="wb-cv"></canvas><textarea id="wb-text" spellcheck="false"></textarea><div id="wb-pop"><button id="wb-edit">✎ Edit text</button><button id="wb-dup" title="Ctrl+D">⧉ Duplicate</button><button id="wb-front">⬆ Front</button><button id="wb-del" title="Delete key">✕ Delete</button></div></div></div>
+</div>
+<script>
+/* ── Hide birth details ─────────────────────────────────────────────── */
+(()=>{
+  const KEY='astrogaami.dual.hideBirth';
+  const opts=document.querySelector('.metabar .opts');
+  opts.insertAdjacentHTML('afterbegin','<div class="opt-toggle" id="tog-hide" title="Hide name, date, time and place on screen and in exported images">Hide birth details</div>');
+  el('bErr').insertAdjacentHTML('afterend','<label style="display:flex;gap:7px;align-items:center;margin-top:10px;font-size:12px;font-weight:600;cursor:pointer"><input type="checkbox" id="bHide">Hide birth details (for teaching)</label>');
+  function set(on){
+    state.hideBirth=on;document.body.classList.toggle('hidebirth',on);
+    el('tog-hide').classList.toggle('on',on);el('bHide').checked=on;
+    try{localStorage.setItem(KEY,on?'1':'');}catch(e){}
+  }
+  el('tog-hide').addEventListener('click',()=>set(!state.hideBirth));
+  el('bHide').addEventListener('change',e=>set(e.target.checked));
+  let saved=false;try{saved=localStorage.getItem(KEY)==='1';}catch(e){}
+  set(saved);
+})();
+
+/* ── Whiteboard ─────────────────────────────────────────────────────── */
+(()=>{
+  /* all sizes and limits in one place */
+  const CFG={width:1600,minHeight:900,grow:700,slice:14000,imageShare:.6,maxImagePx:2400,
+    colors:['#14141a','#d11d2f','#1d5fd1','#12833b','#e07a00','#8b2bb9'],
+    markers:['#ffe14d','#8ee88e','#ff9ecb','#8fd3ff'],markerH:36,erasers:[8,14,24,40],   /* eraser radius in screen pixels */
+    textStep:1.25,textMin:12,textMax:200,imgStep:1.15,
+    sizes:[2,3,5,8,12],start:1,hlScale:6,textScale:8,history:60};
+  const ALL_SHAPES=['line','arrow','rect','oval','hl'];
+  const isLine=i=>i.t==='line'||i.t==='arrow';
+  document.querySelector('header .ha').insertAdjacentHTML('beforeend','<button class="btn btn-ghost" id="btn-wb" title="Blank teaching board">▢ Whiteboard</button>');
+  const box=el('wb'),sc=el('wb-scroll'),sheet=el('wb-sheet'),cv=el('wb-cv'),ta=el('wb-text'),ctx=cv.getContext('2d');
+  let items=[],hist=[],redo=[],tool='pen',color=CFG.colors[0],marker=CFG.markers[0],size=CFG.start,er=1,ring=null,sel=null,drag=null,editing=null,H=CFG.minHeight,s=1,dirty=false;
+
+  /* ── auto-save: the board lives in this browser until it is cleared ── */
+  let db=null,loaded=false,timer=0,unsaved=false,warned=false,lastTop=0;
+  const openDB=new Promise((ok,no)=>{const q=indexedDB.open('astrogaami.whiteboard',1);q.onupgradeneeded=()=>q.result.createObjectStore('b');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});
+  function failed(e){console.error(e);if(!warned){warned=true;showToast('The board could not be auto-saved. Download it before closing');}}
+  function flush(){
+    clearTimeout(timer);timer=0;if(!loaded||!db||!unsaved)return;
+    try{
+      const t=db.transaction('b','readwrite');
+      let list=items;
+      if(editing&&ta.value.trim()){const d={...editing,text:ta.value.replace(/\s+$/,'')};delete d.restyled;measure(d);list=items.includes(editing)?items.map(i=>i===editing?d:i):items.concat(d);}
+      t.objectStore('b').put({H,items:list.map(({img,...i})=>i)},'current');
+      t.oncomplete=()=>{if(!timer)unsaved=false;};t.onerror=t.onabort=()=>failed(t.error);
+    }catch(e){failed(e);}
+  }
+  function scheduleSave(){unsaved=true;clearTimeout(timer);timer=setTimeout(flush,300);}
+  const picture=i=>new Promise(ok=>{const im=new Image(),u=URL.createObjectURL(i.blob);im.onload=()=>ok({...i,img:im});im.onerror=()=>ok(null);im.src=u;});
+  async function restore(){
+    try{
+      db=await openDB;
+      const d=await new Promise((ok,no)=>{const q=db.transaction('b').objectStore('b').get('current');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});
+      if(d){
+        const back=(await Promise.all(d.items.map(i=>i.t==='img'?picture(i):i))).filter(Boolean);
+        items=back.concat(items);H=Math.max(H,d.H||0);
+      }
+      loaded=true;if(unsaved)flush();if(isOpen()){layout();syncUI();}
+    }catch(e){failed(e);}
+  }
+  window.addEventListener('pagehide',()=>{commitText();flush();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
+
+  const isOpen=()=>box.classList.contains('open');
+  const bounds=i=>{
+    if(i.pts){const xs=i.pts.map(p=>p[0]),ys=i.pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};}
+    return{x:Math.min(i.x,i.x+i.w),y:Math.min(i.y,i.y+i.h),w:Math.abs(i.w),h:Math.abs(i.h)};
+  };
+  const bottom=()=>items.reduce((m,i)=>{const b=bounds(i);return Math.max(m,b.y+b.h);},0);
+  const snap=()=>items.map(i=>({...i,pts:i.pts&&i.pts.map(p=>[...p])}));
+  function push(){hist.push(snap());if(hist.length>CFG.history)hist.shift();redo=[];dirty=true;}
+
+  function paint(c,i){
+    c.save();c.strokeStyle=c.fillStyle=i.c;c.lineWidth=i.lw;c.lineCap=c.lineJoin='round';
+    if(i.t==='img')c.drawImage(i.img,i.x,i.y,i.w,i.h);
+    else if(i.t==='hl'){c.globalCompositeOperation='multiply';c.globalAlpha=.75;c.fillRect(i.x,i.y,i.w,i.h);}
+    else if(i.t==='pen'){
+      c.beginPath();i.pts.forEach((p,k)=>k?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));
+      if(i.pts.length===1)c.lineTo(i.pts[0][0]+.1,i.pts[0][1]);c.stroke();
+    }else if(i.t==='text'){
+      c.font='600 '+i.fs+'px system-ui,sans-serif';c.textBaseline='top';
+      i.text.split('\n').forEach((l,k)=>c.fillText(l,i.x,i.y+k*i.fs*1.3+i.fs*.12));
+    }else if(i.t==='rect')c.strokeRect(i.x,i.y,i.w,i.h);
+    else if(i.t==='oval'){c.beginPath();c.ellipse(i.x+i.w/2,i.y+i.h/2,Math.abs(i.w/2),Math.abs(i.h/2),0,0,7);c.stroke();}
+    else{
+      const x2=i.x+i.w,y2=i.y+i.h;c.beginPath();c.moveTo(i.x,i.y);c.lineTo(x2,y2);
+      if(i.t==='arrow'){const a=Math.atan2(i.h,i.w),n=10+i.lw*3;for(const d of[-.45,.45]){c.moveTo(x2,y2);c.lineTo(x2-n*Math.cos(a+d),y2-n*Math.sin(a+d));}}
+      c.stroke();
+    }
+    c.restore();
+  }
+  const corners=b=>[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]];
+  const handles=i=>isLine(i)?[[i.x,i.y],[i.x+i.w,i.y+i.h]]:corners(bounds(i));
+  const handleAt=p=>sel?handles(sel).findIndex(c=>Math.hypot(c[0]-p[0],c[1]-p[1])<14/s):-1;
+  function render(){
+    if(!isOpen())return;
+    popup();
+    const dpr=window.devicePixelRatio||1,top=sc.scrollTop/s;
+    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.setTransform(s*dpr,0,0,s*dpr,0,-top*s*dpr);
+    items.forEach(i=>{if(i!==editing)paint(ctx,i);});
+    if(tool==='erase'&&ring){ctx.save();ctx.beginPath();ctx.arc(ring[0],ring[1],CFG.erasers[er]/s,0,7);ctx.fillStyle='rgba(120,120,135,.15)';ctx.fill();ctx.strokeStyle='#555';ctx.lineWidth=1.5/s;ctx.stroke();ctx.restore();}
+    if(sel&&items.includes(sel)){
+      const b=bounds(sel);ctx.save();ctx.strokeStyle='#2563eb';ctx.lineWidth=1.5/s;ctx.setLineDash([6/s,4/s]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);ctx.fillStyle='#fff';
+      handles(sel).forEach(([x,y])=>{ctx.fillRect(x-6/s,y-6/s,12/s,12/s);ctx.strokeRect(x-6/s,y-6/s,12/s,12/s);});ctx.restore();
+    }
+  }
+  function layout(){
+    if(!isOpen())return;
+    const dpr=window.devicePixelRatio||1,w=sc.clientWidth,h=sc.clientHeight;
+    s=w/CFG.width;
+    H=Math.max(H,CFG.minHeight,h/s,bottom()+CFG.grow);
+    cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+    sheet.style.height=H*s+'px';render();
+  }
+  /* the board keeps getting longer as you scroll or draw near its end */
+  function extend(){
+    const need=Math.max(bottom()+CFG.grow,(sc.scrollTop+sc.clientHeight)/s+CFG.grow/2);
+    if(need>H){H=need+CFG.grow/2;sheet.style.height=H*s+'px';}
+  }
+  function syncUI(){
+    box.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tool));
+    swatches();
+    const t=editing||sel;
+    el('wb-size').textContent=tool==='erase'?CFG.erasers[er]*2:t?(t.t==='text'?Math.round(t.fs):t.t==='img'||t.t==='hl'?'':t.lw+'px'):tool==='text'?CFG.sizes[size]*CFG.textScale:CFG.sizes[size]+'px';
+    el('wb-undo').disabled=!hist.length;el('wb-redo').disabled=!redo.length;
+    cv.style.cursor=tool==='erase'?'none':tool==='select'?'default':tool==='text'?'text':'crosshair';
+  }
+  function popup(){
+    const m=el('wb-pop');
+    if(!sel||!items.includes(sel)||(drag&&drag.mode!=='pan')){m.style.display='none';return;}
+    el('wb-edit').style.display=sel.t==='text'?'':'none';m.style.display='flex';
+    const b=bounds(sel),above=b.y*s-44;
+    m.style.left=Math.max(4,Math.min(b.x*s,sc.clientWidth-m.offsetWidth-4))+'px';
+    const below=(b.y+b.h)*s+12;
+    m.style.top=(above>sc.scrollTop?above:below<sc.scrollTop+sc.clientHeight-40?below:sc.scrollTop+8)+'px';
+  }
+  const refresh=()=>{extend();syncUI();render();scheduleSave();};
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/s,(e.clientY-r.top+sc.scrollTop)/s];};
+
+  function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
+  function hit(p){
+    const tol=10/s,rank=i=>i.t==='img'?2:i.t==='hl'?1:0,order=[...items].reverse().sort((a,b)=>rank(a)-rank(b));
+    for(const i of order){
+      const b=bounds(i),inside=p[0]>=b.x-tol&&p[0]<=b.x+b.w+tol&&p[1]>=b.y-tol&&p[1]<=b.y+b.h+tol;
+      if(!inside)continue;
+      if(i.pts){if(i.pts.some((q,n)=>segDist(p,q,i.pts[n+1]||q)<=tol+i.lw/2))return i;}
+      else if(i.t==='line'||i.t==='arrow'){if(segDist(p,[i.x,i.y],[i.x+i.w,i.y+i.h])<=tol+i.lw/2)return i;}
+      else if(i.t==='img'||i.t==='text'||i.t==='hl')return i;
+      else if(sel===i||Math.min(p[0]-b.x,b.x+b.w-p[0],p[1]-b.y,b.y+b.h-p[1])<=tol)return i;
+    }
+    for(let k=items.length-1;k>=0;k--){const i=items[k],b=bounds(i);if((i.t==='rect'||i.t==='oval')&&p[0]>b.x&&p[0]<b.x+b.w&&p[1]>b.y&&p[1]<b.y+b.h)return i;}
+    return null;
+  }
+  const move=(i,dx,dy)=>{if(i.pts)i.pts=i.pts.map(q=>[q[0]+dx,q[1]+dy]);else{i.x+=dx;i.y+=dy;}};
+  /* resize from a corner, the opposite corner stays put; pictures, text and freehand keep their shape */
+  function resize(i,from,o,k,p){
+    if(isLine(i)){
+      if(k===0){i.x=p[0];i.y=p[1];i.w=o.x+o.w-p[0];i.h=o.y+o.h-p[1];}else{i.w=p[0]-i.x;i.h=p[1]-i.y;}
+      return;
+    }
+    const a=corners(from)[3-k],c=corners(from)[k],dx=c[0]-a[0],dy=c[1]-a[1];
+    let fx=(p[0]-a[0])/(dx||1),fy=(p[1]-a[1])/(dy||1);
+    if(i.t==='img'||i.t==='text'||i.pts)fx=fy=Math.max(.05,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1));
+    if(i.t==='text')fx=fy=Math.min(CFG.textMax/o.fs,Math.max(CFG.textMin/o.fs,fx));
+    const X=x=>a[0]+(x-a[0])*fx,Y=y=>a[1]+(y-a[1])*fy;
+    if(o.pts)i.pts=o.pts.map(q=>[X(q[0]),Y(q[1])]);
+    else{i.x=X(o.x);i.y=Y(o.y);i.w=o.w*fx;i.h=o.h*fy;if(i.t==='text')i.fs=o.fs*fx;}
+  }
+  function measure(i){ctx.save();ctx.font='600 '+i.fs+'px system-ui,sans-serif';const L=i.text.split('\n');i.w=Math.max(20,...L.map(l=>ctx.measureText(l).width));i.h=L.length*i.fs*1.3;ctx.restore();}
+  function editText(item,isNew){
+    editing=item;sel=null;
+    Object.assign(ta.style,{display:'block',left:item.x*s+'px',top:item.y*s+'px',fontSize:item.fs*s+'px',color:item.c});
+    ta.value=item.text;ta.dataset.fresh=isNew?'1':'';grow();render();setTimeout(()=>ta.focus(),0);
+  }
+  function grow(){const L=ta.value.split('\n');ta.rows=L.length;ta.style.height=L.length*parseFloat(ta.style.fontSize)*1.3+4+'px';ta.style.width=(Math.max(...L.map(l=>l.length),3)+2)*parseFloat(ta.style.fontSize)*.7+'px';}
+  function commitText(){
+    if(!editing)return;
+    const i=editing,t=ta.value.replace(/\s+$/,''),fresh=ta.dataset.fresh;editing=null;ta.style.display='none';
+    if(fresh){if(t){push();i.text=t;measure(i);items.push(i);sel=i;}}
+    else if(t!==i.text||i.restyled){push();if(t){const n={...i,text:t};delete n.restyled;measure(n);items[items.indexOf(i)]=n;sel=n;}else items.splice(items.indexOf(i),1);}
+    else sel=i;
+    refresh();
+  }
+  ta.addEventListener('input',()=>{grow();scheduleSave();});ta.addEventListener('blur',commitText);
+
+  cv.addEventListener('pointerdown',e=>{
+    if(e.button)return;e.preventDefault();
+    if(editing){commitText();return;}
+    cv.setPointerCapture(e.pointerId);const p=pos(e),lw=CFG.sizes[size];
+    const k=tool!=='erase'?handleAt(p):-1;
+    if(k>=0)drag={mode:'size',k,from:bounds(sel),orig:{...sel},before:snap()};
+    else if(tool==='select'){sel=hit(p);drag=sel?{mode:'move',last:p,before:snap()}:{mode:'pan',y:e.clientY,top:sc.scrollTop};}
+    else if(tool==='erase'){drag={mode:'erase',before:snap(),done:false,last:p};erase(p);}
+    else if(sel&&tool!=='pen'&&tool!=='hl'&&hit(p)===sel)drag={mode:'move',last:p,before:snap()};
+    else if(tool==='text'){
+      const i=hit(p);
+      if(i&&i.t==='text')editText(i,false);else editText({t:'text',x:p[0],y:p[1],w:0,h:0,c:color,lw,fs:lw*CFG.textScale,text:''},true);
+      syncUI();return;
+    }else{
+      push();sel=null;
+      const i=ALL_SHAPES.includes(tool)?{t:tool,x:p[0],y:p[1],w:0,h:0,c:tool==='hl'?marker:color,lw}:{t:tool,pts:[p],c:color,lw};
+      items.push(i);drag={mode:'draw',i};
+    }
+    syncUI();render();
+  });
+  /* The eraser takes only what is inside its ring: pen strokes are rubbed out in part,
+     shapes, text and highlights go when the ring touches them, pictures are never touched. */
+  function touches(i,p,r){
+    if(i.t==='img')return false;
+    if(i.t==='text'||i.t==='hl'){const b=bounds(i);return Math.hypot(p[0]-Math.max(b.x,Math.min(p[0],b.x+b.w)),p[1]-Math.max(b.y,Math.min(p[1],b.y+b.h)))<=r;}
+    let q;
+    if(isLine(i))q=[[i.x,i.y],[i.x+i.w,i.y+i.h]];
+    else if(i.t==='rect')q=[[i.x,i.y],[i.x+i.w,i.y],[i.x+i.w,i.y+i.h],[i.x,i.y+i.h],[i.x,i.y]];
+    else q=Array.from({length:73},(_,k)=>[i.x+i.w/2+i.w/2*Math.cos(k*Math.PI/36),i.y+i.h/2+i.h/2*Math.sin(k*Math.PI/36)]);
+    return q.slice(1).some((b,k)=>segDist(p,q[k],b)<=r+i.lw/2);
+  }
+  function rub(i,p,r){          /* what is left of a pen stroke, or null if the ring missed it */
+    const reach=r+i.lw/2,q=i.pts;
+    if(!q.some((a,k)=>segDist(p,a,q[k+1]||a)<=reach))return null;
+    const dense=[q[0]],step=Math.max(1,r/6);
+    for(let k=1;k<q.length;k++){const a=q[k-1],b=q[k],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let m=1;m<=n;m++)dense.push([a[0]+(b[0]-a[0])*m/n,a[1]+(b[1]-a[1])*m/n]);}
+    const parts=[];let run=[];
+    for(const d of dense){if(Math.hypot(d[0]-p[0],d[1]-p[1])>reach)run.push(d);else{if(run.length>1)parts.push(run);run=[];}}
+    if(run.length>1)parts.push(run);
+    return parts.map(pts=>({...i,pts}));
+  }
+  function erase(p){
+    const r=CFG.erasers[er]/s;
+    for(let k=items.length-1;k>=0;k--){
+      const i=items[k],left=i.t==='pen'?rub(i,p,r):touches(i,p,r)?[]:null;
+      if(!left)continue;
+      if(!drag.done){hist.push(drag.before);redo=[];dirty=drag.done=true;}
+      items.splice(k,1,...left);
+    }
+  }
+  /* follow the whole path, so a quick swipe leaves no gaps */
+  function eraseTo(p){
+    const a=drag.last,n=Math.max(1,Math.ceil(Math.hypot(p[0]-a[0],p[1]-a[1])/(CFG.erasers[er]/s/2)));
+    for(let m=1;m<=n;m++)erase([a[0]+(p[0]-a[0])*m/n,a[1]+(p[1]-a[1])*m/n]);
+    drag.last=p;
+  }
+  cv.addEventListener('pointermove',e=>{
+    if(tool==='erase'){ring=pos(e);if(!drag)render();}
+    if(!drag)return;const p=pos(e);
+    if(drag.mode==='draw'){const i=drag.i;if(i.pts)i.pts.push(p);else{i.w=p[0]-i.x;i.h=p[1]-i.y;}}
+    else if(drag.mode==='move'){const dx=p[0]-drag.last[0],dy=p[1]-drag.last[1];if(!drag.moved){hist.push(drag.before);redo=[];dirty=drag.moved=true;}move(sel,dx,dy);drag.last=p;}
+    else if(drag.mode==='size'){if(!drag.moved){hist.push(drag.before);redo=[];dirty=drag.moved=true;}resize(sel,drag.from,drag.orig,drag.k,p);}
+    else if(drag.mode==='erase')eraseTo(p);
+    else sc.scrollTop=drag.top+drag.y-e.clientY;
+    render();
+  });
+  const end=()=>{
+    if(!drag)return;const i=drag.i;
+    if(i){
+      /* a mostly sideways swipe of the marker gives a neat band over one line of text */
+      if(i.t==='hl'){
+        if(i.w<0){i.x+=i.w;i.w=-i.w;}if(i.h<0){i.y+=i.h;i.h=-i.h;}
+        if(i.w>8&&i.h<CFG.markerH){i.y+=(i.h-CFG.markerH)/2;i.h=CFG.markerH;}
+      }
+      if(!i.pts&&Math.hypot(i.w,i.h)<8){items.pop();hist.pop();sel=hit([i.x,i.y]);}
+      else if(!i.pts)sel=i;
+    }
+    drag=null;refresh();
+  };
+  cv.addEventListener('pointerleave',()=>{if(ring){ring=null;render();}});
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  cv.addEventListener('dblclick',e=>{if(tool!=='select')return;const i=hit(pos(e));if(i&&i.t==='text')editText(i,false);});
+  sc.addEventListener('scroll',()=>{extend();render();});
+
+  /* ── pictures ── */
+  function place(img,blob){
+    let w=Math.min(img.width,CFG.width*CFG.imageShare),h=img.height*w/img.width;
+    /* lands in view, below anything already there, so it never covers your notes */
+    const top=sc.scrollTop/s+20,under=items.reduce((m,i)=>{const b=bounds(i);return b.y+b.h>top?Math.max(m,b.y+b.h+20):m;},top);
+    push();const i={t:'img',img,blob,x:40,y:under,w,h,c:color,lw:1};items.push(i);sel=i;tool='select';
+    extend();if(under>(sc.scrollTop+sc.clientHeight*.7)/s)sc.scrollTop=(under-20)*s;refresh();
+  }
+  function addImage(blob){
+    const url=URL.createObjectURL(blob),img=new Image();
+    img.onload=()=>{
+      /* very large screenshots are scaled down once to keep the board quick */
+      const k=Math.min(1,CFG.maxImagePx/Math.max(img.width,img.height));
+      if(k===1){place(img,blob);return;}
+      const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(addImage,'image/png');
+    };
+    img.onerror=()=>showToast('That file is not a picture this browser can read');img.src=url;
+  }
+  const addFiles=list=>[...list].filter(f=>f&&f.type.startsWith('image/')).forEach(addImage);
+  document.addEventListener('paste',e=>{
+    if(!isOpen()||editing)return;
+    const files=[...e.clipboardData.items].filter(i=>i.kind==='file').map(i=>i.getAsFile());
+    if(files.length){e.preventDefault();addFiles(files);}
+  });
+  box.addEventListener('dragover',e=>e.preventDefault());
+  box.addEventListener('drop',e=>{e.preventDefault();addFiles(e.dataTransfer.files);});
+  el('wb-img').addEventListener('click',()=>el('wb-file').click());
+  el('wb-file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value='';});
+  el('wb-chart').addEventListener('click',async()=>{
+    if(!Object.values(state.data).some(Boolean)){showToast('Make a chart first');return;}
+    try{(await renderDualCanvas(1)).toBlob(addImage,'image/png');}catch(e){console.error(e);showToast('Could not add the chart');}
+  });
+
+  /* ── buttons ── */
+  function swatches(){
+    const hl=tool==='hl'||(sel&&sel.t==='hl'),list=hl?CFG.markers:CFG.colors,cur=sel?sel.c:hl?marker:color;
+    el('wb-cols').innerHTML=list.map(c=>'<button class="dot'+(c===cur?' on':'')+'" data-c="'+c+'" style="background:'+c+'"></button>').join('');
+  }
+  function restyle(fn){if(!sel)return;push();const n={...sel};fn(n);if(n.t==='text')measure(n);items[items.indexOf(sel)]=n;sel=n;}
+  const clampFs=f=>Math.max(CFG.textMin,Math.min(CFG.textMax,f));
+  const nearest=lw=>CFG.sizes.reduce((m,v,k)=>Math.abs(v-lw)<Math.abs(CFG.sizes[m]-lw)?k:m,0);
+  const stepLw=(lw,d)=>CFG.sizes[Math.max(0,Math.min(CFG.sizes.length-1,nearest(lw)+d))];
+  function stepSize(d){
+    if(tool==='erase'){er=Math.max(0,Math.min(CFG.erasers.length-1,er+d));return;}
+    const f=Math.pow(CFG.textStep,d);
+    if(editing){editing.fs=clampFs(editing.fs*f);editing.restyled=true;ta.style.fontSize=editing.fs*s+'px';grow();size=nearest(editing.fs/CFG.textScale);return;}
+    if(!sel){size=Math.max(0,Math.min(CFG.sizes.length-1,size+d));return;}
+    restyle(n=>{
+      if(n.t==='text')n.fs=clampFs(n.fs*f);
+      else if(n.t==='img'){const k=Math.pow(CFG.imgStep,d);n.w*=k;n.h*=k;}
+      else if(n.t==='hl'){const h=Math.max(12,n.h*Math.pow(CFG.textStep,d));n.y+=(n.h-h)/2;n.h=h;}
+      else n.lw=stepLw(n.lw,d);
+    });
+  }
+  function setColor(c){
+    if(editing){editing.c=c;editing.restyled=true;ta.style.color=c;color=c;return;}
+    if(tool==='hl'||(sel&&sel.t==='hl'))marker=c;else color=c;
+    if(sel&&sel.t!=='img')restyle(n=>n.c=c);
+  }
+  const dup=()=>{if(!sel)return;push();const n={...sel,pts:sel.pts&&sel.pts.map(q=>[...q])};move(n,24,24);items.push(n);sel=n;};
+  const undo=()=>{if(!hist.length)return;redo.push(snap());items=hist.pop();sel=null;dirty=true;};
+  const redoIt=()=>{if(!redo.length)return;hist.push(snap());items=redo.pop();sel=null;dirty=true;};
+  const del=()=>{if(!sel)return;push();items.splice(items.indexOf(sel),1);sel=null;};
+  el('wb-bar').addEventListener('pointerdown',e=>{
+    if(!editing)return;
+    const b=e.target.closest('button');
+    if(b&&(b.dataset.c||b.id==='wb-thin'||b.id==='wb-thick'))e.preventDefault();else commitText();   // keep typing while restyling
+  });
+  el('wb-bar').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;b.blur();
+    if(b.dataset.t){tool=b.dataset.t;sel=null;}
+    else if(b.id==='wb-thin'||b.id==='wb-thick'){stepSize(b.id==='wb-thin'?-1:1);if(editing){syncUI();return;}}
+    else if(b.dataset.c)setColor(b.dataset.c);
+    else if(b.id==='wb-undo')undo();else if(b.id==='wb-redo')redoIt();
+    else if(b.id==='wb-clear'){if(items.length&&confirm('Clear the whole board?')){push();items=[];sel=null;H=CFG.minHeight;sc.scrollTop=0;layout();}}
+    else if(b.id==='wb-save'){save();return;}
+    else if(b.id==='wb-close'){close();return;}
+    refresh();
+  });
+  el('wb-pop').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||!sel)return;
+    if(b.id==='wb-edit'){editText(sel,false);syncUI();return;}
+    if(b.id==='wb-dup')dup();else if(b.id==='wb-del')del();else{push();items.splice(items.indexOf(sel),1);items.push(sel);}
+    refresh();
+  });
+  /* while the board is open, keys stay here and do not reach the chart behind it */
+  window.addEventListener('keydown',e=>{
+    if(!isOpen())return;e.stopPropagation();
+    if(editing){if(e.key==='Escape'){e.preventDefault();ta.blur();}return;}
+    const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+    if(mod&&k==='z'){e.preventDefault();e.shiftKey?redoIt():undo();}
+    else if(mod&&k==='y'){e.preventDefault();redoIt();}
+    else if(mod&&k==='d'){e.preventDefault();dup();}
+    else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del();}
+    else if(e.key==='Escape')sel=null;
+    else return;
+    refresh();
+  },true);
+
+  /* ── download: the whole board, cut into parts only if it is extremely long ── */
+  async function save(){
+    if(!items.length){showToast('The board is empty');return;}
+    const total=Math.ceil(bottom()+40),n=Math.ceil(total/CFG.slice),d=new Date(),p=x=>String(x).padStart(2,'0');
+    const stamp=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes());
+    for(let k=0;k<n;k++){
+      const c=document.createElement('canvas');c.width=CFG.width;c.height=Math.min(CFG.slice,total-k*CFG.slice);
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.translate(0,-k*CFG.slice);
+      items.forEach(i=>paint(g,i));
+      const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+      if(!blob){showToast('Download failed');return;}
+      dlBlob(blob,'Whiteboard_'+stamp+(n>1?'_part'+(k+1):'')+'.png');
+    }
+    dirty=false;showToast('Whiteboard downloaded ✓');
+  }
+  function show(){if(isOpen())return;box.classList.add('open');document.activeElement&&document.activeElement.blur();layout();sc.scrollTop=lastTop;syncUI();render();}
+  function hide(){if(!isOpen())return;commitText();lastTop=sc.scrollTop;box.classList.remove('open');flush();}
+  const onBoard=()=>!!(history.state&&history.state.wb);
+  function open(){if(!onBoard())history.pushState({wb:1},'');show();}
+  function close(){if(onBoard())history.back();else hide();}
+  window.addEventListener('popstate',()=>onBoard()?show():hide());
+  el('btn-wb').addEventListener('click',open);
+  new ResizeObserver(layout).observe(sc);
+  window.addEventListener('beforeunload',e=>{if(warned&&dirty&&items.length){e.preventDefault();e.returnValue='';}});
+  restore();if(onBoard())show();
+})();
+</script>
+<style>
+.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none;pointer-events:none}
+.ic+span{margin-left:5px}
+#teach [data-tool]{padding-left:2px;padding-right:2px;white-space:nowrap}
+#teach [data-tool] .ic{width:12px;height:12px;vertical-align:-2px}
+#teach [data-tool] .ic+span{margin-left:3px}
+#wb-bar .ic,#wb-pop .ic{width:17px;height:17px;vertical-align:-4px}
+</style>
+<script>
+(()=>{
+  const P={
+    select:'M5 3l14 8-6 1.5L10 19z',pen:'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+    hl:'M9 12l7-8 4 4-8 7zM9 12l-2 5h4l1-2M4 21h16',line:'M5 19L19 5',arrow:'M5 19L19 5M10 5h9v9',
+    rect:'M4 6h16v12H4z',oval:'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0',text:'M5 7V5h14v2M12 5v14M9 19h6',
+    erase:'M8 19l-5-5L13 4l7 7-8 8zM8 9l7 7M12 19h9',image:'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
+    chart:'M4 4h16v16H4zM4 4l16 16M20 4L4 20M12 4l8 8-8 8-8-8z',undo:'M4 10h10a5 5 0 0 1 0 10h-3M8 6l-4 4 4 4',
+    redo:'M20 10H10a5 5 0 0 0 0 10h3M16 6l4 4-4 4',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+    down:'M12 4v11M7 11l5 5 5-5M5 20h14',back:'M10 6l-6 6 6 6M4 12h16',up:'M12 19V5M6 11l6-6 6 6',
+    copy:'M9 9h11v11H9zM5 15H4V4h11v1',stack:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+    sliders:'M4 7h9M17 7h3M4 17h3M11 17h9M13 5v4h4V5zM7 15v4h4v-4z',person:'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21a8 8 0 0 1 16 0',
+    orbit:'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 12a10 4.5 0 1 0 20 0a10 4.5 0 1 0-20 0',
+    board:'M3 4h18v13H3zM8 21l4-4 4 4',list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'
+  };
+  const svg=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+P[n]+'"/></svg>';
+  /* [selector, icon, label] — an empty label gives an icon-only button with its tooltip */
+  const SET=[
+    ['#btn-batch','stack','Batch'],['#btn-clear','trash','Clear'],['#btn-settings','sliders','Settings'],['#btn-jhora','person','Birth data'],
+    ['#btn-transit','orbit','Transit'],['#btn-copy-jhora','copy','Copy'],['#btn-dual-png','down','Dual PNG'],['#btn-es-png','down','S·PNG'],['#btn-en-png','down','N·PNG'],['#btn-wb','board','Whiteboard'],
+    ['#teach [data-tool=off]','select','Point'],['#teach [data-tool=arrow]','arrow','Arrow'],['#teach [data-tool=text]','text','Text'],['#teach [data-tool=free]','pen','Draw'],
+    ['#teach [data-tool=ellipse]','oval','Circle'],['#teach [data-tool=rect]','rect','Square'],['#t-undo','undo',''],['#t-redo','redo',''],['#t-export','down','Export worksheet'],
+    ['#wb [data-t=select]','select',''],['#wb [data-t=pen]','pen',''],['#wb [data-t=hl]','hl',''],['#wb [data-t=line]','line',''],['#wb [data-t=arrow]','arrow',''],
+    ['#wb [data-t=rect]','rect',''],['#wb [data-t=oval]','oval',''],['#wb [data-t=text]','text',''],['#wb [data-t=erase]','erase',''],
+    ['#wb-img','image','Image'],['#wb-chart','chart','Chart'],['#wb-undo','undo',''],['#wb-redo','redo',''],['#wb-clear','trash','Clear'],['#wb-save','down','Download'],['#wb-close','back','Back to chart'],
+    ['#wb-edit','pen','Edit text'],['#wb-dup','copy','Duplicate'],['#wb-front','up','Front'],['#wb-del','trash','Delete']
+  ];
+  const NAMES={'data-t=select':'Move and resize','data-t=pen':'Pen','data-t=hl':'Highlighter','data-t=line':'Line','data-t=arrow':'Arrow','data-t=rect':'Box','data-t=oval':'Circle','data-t=text':'Text','#t-undo':'Undo','#t-redo':'Redo','#wb-undo':'Undo (Ctrl+Z)','#wb-redo':'Redo (Ctrl+Y)'};
+  const put=(b,n,label)=>b.innerHTML=svg(n)+(label?'<span>'+label+'</span>':'');
+  SET.forEach(([q,n,label])=>{
+    const b=document.querySelector(q);if(!b)return;put(b,n,label);
+    if(!label){const k=Object.keys(NAMES).find(k=>q.includes(k));if(k){if(!b.title||k.startsWith('data'))b.title=b.title&&k!=='data-t=select'?NAMES[k]+'. '+b.title:b.title||NAMES[k];b.setAttribute('aria-label',NAMES[k]);}}
+  });
+  const pos=el('tog-pos'),deco=()=>put(pos,'list',state.showPos?'Hide positions':'Show positions');
+  if(pos){pos.addEventListener('click',deco);deco();}
+})();
+</script>
 </body>
 </html>
